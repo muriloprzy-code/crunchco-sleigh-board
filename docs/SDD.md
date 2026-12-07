@@ -1,0 +1,531 @@
+# SDD — CrunchCo Supply Chain Contest (InterSystems IRIS)
+
+Nov 27, 2026 · Murilo
+
+Este documento especifica **Sleigh Board**: uma única aplicação open source em InterSystems IRIS que resolve as quatro tarefas do concurso (KPI de fornecedor, API de lote a vencer, alerta de umidade e painel) sobre o InterSystems Supply Chain Orchestrator (SCO). O Claude Code deve usá-lo como fonte de verdade: tudo o que está aqui é requisito; o que não está, não se implementa.
+
+## 1. Visão geral
+
+**Persona.** Sam, gerente do armazém regional da CrunchCo Distribution, que monta cestas de presente de fim de ano com biscoitos, chocolates, bengalas de doce, pão de gengibre, nozes e casca de hortelã. Em dezembro ele não tem tempo de explorar dados: precisa abrir uma tela e saber o que fazer na segunda-feira de manhã.
+
+**Problemas que o produto ataca**
+
+1. Fornecedores que entregam depois da data prometida.
+2. Estoque que vence antes de ser embalado.
+3. Umidade alta que deixa biscoitos moles e bengalas pegajosas.
+
+**Critério de sucesso (o que os juízes perguntam):** Sam usaria isto numa segunda-feira de dezembro? Portanto, cada tela e cada endpoint deve responder a uma decisão concreta (qual fornecedor cobrar, qual lote embalar primeiro, onde proteger o estoque), e não apenas exibir números.
+
+**Data de referência do dataset:** sexta-feira, 11/12/2026. O que vem antes já aconteceu; depois dessa data há pedidos em aberto e previsão de demanda até 31/01/2027. Toda lógica de "hoje" deve usar uma data de referência configurável (padrão `2026-12-11`), nunca o relógio do sistema.
+
+## 2. Regras do concurso (inegociáveis)
+
+Se qualquer decisão técnica conflitar com esta lista, a lista vence.
+
+| # | Regra | Como verificar |
+| --- | --- | --- |
+| R1 | Aplicação 100% funcional, não um wrapper de biblioteca de outra linguagem nem cópia de app existente | Revisão manual |
+| R2 | Código aberto em GitHub ou GitLab, publicado como app no Open Exchange | Link público |
+| R3 | Rodar sobre a imagem `intersystems/supplychainorchestrator-community:2026.1-1.7.3` (confirmar o nome exato do repositório no Open Exchange) | `docker compose up` sobe tudo |
+| R4 | README em inglês, com TL;DR no topo, passo a passo de instalação e demo em vídeo ou descrição de funcionamento | Seguir o README do zero em máquina limpa |
+| R5 | README do GitHub e da página do Open Exchange com o mesmo conteúdo, sem contradições | Diff entre os dois |
+| R6 | Máximo de 3 submissões por desenvolvedor | — |
+| R7 | Equipe (se houver): links dos perfis da Developer Community de todos no README | — |
+| R8 | Tabela de Bônus no README para reivindicar o Bônus de Tecnologia (requisitos publicados em 04/12; ver seção 13) | Tabela no README conforme a seção 13 |
+
+**Datas** (todas terminam 23h59, horário do leste dos EUA)
+
+| Data | Marco |
+| --- | --- |
+| 07/12/2026 | Início do concurso |
+| 20/12/2026 | **Último dia para alterar código** (inclusive o que dará bônus) |
+| 21/12/2026 | Início da votação; só é possível adicionar artigo ou vídeo |
+| 27/12/2026 | Fim da votação |
+
+A organização avalia complexidade e utilidade antes de aprovar a submissão, e a decisão é final. Isso reforça a decisão de entregar um produto único e profundo, em vez de quatro demos rasas.
+
+## 3. Idioma, premissas e Fase 0
+
+**Idioma.** Este spec está em português. Tudo o que sair do repositório é em **inglês**: código, nomes de classes e campos, comentários, mensagens de erro, textos do painel e da API, README, commits e documentação.
+
+**Stack obrigatória.** ObjectScript e SQL do IRIS, `%CSP.REST` para a API, IRIS BI (cubos e KPIs) para análises e painel, Interoperability (Ens) para a integração de umidade, IPM (`module.json`) e Docker Compose sobre a imagem do SCO, `%UnitTest` para testes. Python só entra como Embedded Python, dentro do IRIS, em um ponto pequeno e útil definido na seção 13 (bônus); nenhum componente em Node ou outra linguagem faz parte do produto.
+
+**Decisões já tomadas**
+
+| Decisão | Valor |
+| --- | --- |
+| Escopo | As 4 tarefas em um único produto (painel consome KPI, API e alerta) |
+| Painel | Dashboard nativo do IRIS BI, sem frontend próprio |
+| Fonte de umidade | Open-Meteo (gratuita, sem chave de API) |
+| Limite de umidade | 70% (configurável) |
+| Data de referência | 2026-12-11 (configurável) |
+| Equipe | Solo (assumido; ajustar se mudar) |
+
+**Premissas a validar.** Eu não tive acesso ao dataset nem ao app `sc-developer-contest-setup` no Open Exchange. Todo nome de classe, tabela, cubo ou campo do SCO citado neste documento é uma **suposição** até a Fase 0 confirmá-lo.
+
+### Fase 0: descoberta (obrigatória, antes de qualquer código)
+
+O Claude Code deve, nesta ordem:
+
+1. Subir a imagem do SCO Community Edition e instalar o app `sc-developer-contest-setup` (dataset de 20/11/2026 a 31/01/2027).
+2. Listar as tabelas SQL do SCO e documentar, em `docs/DATA_DISCOVERY.md`, cada tabela relevante com colunas, tipos, chaves e contagem de linhas: pedidos de compra, remessas de suprimentos, inventário e lotes, pedidos de venda, produtos, fornecedores, localizações.
+3. Identificar como o SCO modela: data prometida vs. data real de entrega, lote e data de validade, status de pedido (aberto, atrasado, entregue), e a localização (coordenadas ou endereço) do armazém.
+4. Verificar o que o SCO já oferece: cubos analíticos existentes, KPIs, dashboard de exemplo, API REST e o módulo de Gestão de Problemas (como criar um problema por código).
+5. Confirmar a data de referência real do dataset e se há dados inconsistentes (datas nulas, lotes sem validade, entregas parciais).
+6. Atualizar este spec com os nomes reais e **parar para o autor revisar** as divergências antes da Fase 1.
+
+## 4. Escopo
+
+O produto é um único app IRIS em que as três primeiras tarefas alimentam a quarta: o painel mostra o KPI de fornecedores, o próximo lote a embalar e os alertas de umidade em uma tela.
+
+| Dentro do escopo | Fora do escopo |
+| --- | --- |
+| KPI de entrega pontual por fornecedor (F1) | Frontend web customizado (React, Angular etc.) |
+| API REST do próximo lote a vencer (F2) | Autenticação de usuários além do padrão do IRIS |
+| Coleta de umidade e alerta como problema do SCO (F3) | Previsão de demanda ou otimização de compras |
+| Painel com KPIs de estoque, pedidos e receita (F4) | Escrita nos dados mestres do SCO (só leitura, exceto problemas) |
+| Testes automatizados, README, vídeo e módulo IPM | Suporte a vários armazéns ou fusos horários |
+
+**Princípios de produto**
+
+1. Cada número no painel leva a uma ação de Sam: cobrar um fornecedor, embalar um lote, proteger um produto.
+2. Funciona com os dados fornecidos, sem configuração manual além do `docker compose up`.
+3. Reproduzível: com a data de referência fixa, os resultados são determinísticos e verificáveis nos testes.
+4. Reaproveita o que o SCO já tem (cubos, KPIs, problemas) em vez de recriar.
+
+## 5. Arquitetura e estrutura do repositório
+
+**Diagrama (em texto):** o dataset do SCO alimenta F1 (cubo e KPI de fornecedor) e F2 (API REST do próximo lote). A Open-Meteo, ou a fixture offline, alimenta F3 (produção de Interoperability para alerta de umidade). F3 abre problemas na Gestão de Problemas do SCO. F1, F2 e F3 alimentam F4, o dashboard Sleigh Board. F1, F2 e F3 ficam dentro de um único módulo IPM.
+
+F1, F2 e F3 são serviços independentes dentro de um único módulo IPM. O dashboard (F4) é o único consumidor dos três; a API F2 também fica disponível para uso externo. Os nomes dos pacotes abaixo são propostos e seguem o prefixo `CrunchCo`; os nomes das classes do SCO serão confirmados na Fase 0.
+
+```
+crunchco-sleigh-board/
+├── module.json                 # IPM manifest
+├── Dockerfile
+├── docker-compose.yml          # SCO image + app, one command
+├── README.md                   # English, TL;DR first
+├── CLAUDE.md                   # section 12 of this spec
+├── docs/
+│   ├── DATA_DISCOVERY.md       # phase 0 output
+│   ├── openapi.yaml
+│   └── IDEAS.md
+├── data/
+│   └── humidity_fixture.csv    # offline demo and tests
+├── src/CrunchCo/
+│   ├── Config.cls              # reference date, thresholds, intervals
+│   ├── Installer.cls           # one-shot setup
+│   ├── Supplier/               # F1: cube, KPI
+│   ├── Batch/                  # F2: REST dispatch + service
+│   ├── Humidity/               # F3: production, BS, BO, BP, table
+│   └── Dashboard/              # F4: inventory/sales cubes, KPIs, dashboard
+└── tests/CrunchCo/Test/        # %UnitTest classes per feature
+```
+
+**Decisões de arquitetura**
+
+1. Namespace próprio ou o do SCO: decidir na Fase 0 conforme o que a imagem do SCO permitir; documentar a escolha.
+2. A lógica de negócio fica em classes de serviço (`Batch.Service`, `Supplier.Metrics`); a API REST e os KPIs são camadas finas sobre elas, para testar sem HTTP.
+3. Configuração em uma única classe `Config`: data de referência, janela de 21 dias, limite de umidade, meta de pontualidade, modo da fonte de umidade (`offline` ou `live`).
+4. Instalação idempotente: rodar duas vezes não duplica cubos, produção ou dashboard.
+
+## 6. F1: KPI de entrega pontual do fornecedor
+
+**Objetivo.** Sam vê, por fornecedor, quantas entregas chegaram depois da data prometida e qual o atraso médio, para decidir de quem cobrar ou a quem trocar o pedido.
+
+**SCO usado:** Cubo Analítico e KPIs de Negócio, sobre pedidos de compra e remessas de suprimentos.
+
+**Definição (a confirmar na Fase 0 com os campos reais)**
+
+- Uma entrega está **no prazo** se `data real de entrega <= data prometida`.
+- Considerar apenas remessas já ocorridas (até a data de referência). Pedidos em aberto entram numa medida à parte, "em risco" (data prometida já passou e nada chegou).
+- `OnTimeRate = entregas no prazo / entregas totais`, por fornecedor e por período.
+
+**Requisitos**
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| F1.1 | Cubo (ou extensão do cubo do SCO) com fatos de entrega e dimensões fornecedor, produto, mês e semana | MDX retorna entregas por fornecedor sem erro |
+| F1.2 | Medidas: total de entregas, entregas no prazo, entregas atrasadas, dias de atraso médio e máximo | Valores batem com uma consulta SQL de referência |
+| F1.3 | KPI `OnTimeDelivery` (`%DeepSee.KPI`) com meta (padrão 90%) e faixas verde, amarelo e vermelho | Aparece no painel com a cor correta |
+| F1.4 | Lista dos 5 piores fornecedores, ordenada por taxa de pontualidade e depois por dias de atraso | Ordem verificada em teste |
+| F1.5 | Fornecedores sem entregas no período não aparecem como 0%, e sim como "sem dados" | Caso de teste dedicado |
+
+**Casos de borda:** entrega parcial, remessa sem data real, data real anterior ao pedido (dado inconsistente: registrar e excluir do cálculo), fornecedor com apenas uma entrega.
+
+## 7. F2: API do próximo lote a vencer
+
+**Objetivo.** A equipe do armazém pergunta "qual lote de X eu embalo agora?" e recebe o lote mais antigo ainda bom para envio (regra FEFO: first expired, first out).
+
+**SCO usado:** dados de inventário do SCO e API REST do IRIS (`%CSP.REST`).
+
+**Regra de negócio**
+
+1. Considerar apenas lotes do item com quantidade em estoque maior que zero.
+2. Excluir lotes **vencidos** (`validade < hoje`).
+3. Excluir lotes com validade **dentro das próximas 3 semanas** (`validade < hoje + 21 dias`), pois não dão tempo de enviar à loja.
+4. Dos que restam, retornar o de menor validade. Empate: o de menor quantidade, depois o de menor código de lote (determinístico).
+5. "Hoje" = data de referência configurável (padrão 2026-12-11). Janela de 21 dias também configurável.
+
+**Contrato (proposto)**
+
+| Item | Valor |
+| --- | --- |
+| Rota | `GET /crunchco/api/v1/items/{itemId}/next-batch` |
+| Parâmetro opcional | `asOf=YYYY-MM-DD` (sobrescreve a data de referência, útil em testes) |
+| 200 | `{ "itemId", "batchId", "expirationDate", "daysToExpire", "quantityOnHand", "location" }` |
+| 404 `NO_ELIGIBLE_BATCH` | Item existe, mas nenhum lote atende às regras; corpo lista quantos foram excluídos por vencimento e por prazo curto |
+| 404 `ITEM_NOT_FOUND` | Item inexistente |
+| 400 | `asOf` inválido |
+
+Erros seguem um formato único `{ "error": { "code", "message" } }`. Documentar a API com um arquivo OpenAPI (`docs/openapi.yaml`) e exemplos `curl` no README.
+
+**Critérios de aceite**
+
+| ID | Cenário | Resultado |
+| --- | --- | --- |
+| F2.1 | Item com 3 lotes válidos | Retorna o de menor validade |
+| F2.2 | Menor lote já venceu | Ignorado; retorna o seguinte |
+| F2.3 | Menor lote vence em 10 dias | Ignorado (menos de 21 dias) |
+| F2.4 | Lote vence exatamente em 21 dias | Elegível (limite inclusivo; confirmar com o autor) |
+| F2.5 | Todos os lotes excluídos | 404 `NO_ELIGIBLE_BATCH` |
+| F2.6 | Dois lotes com mesma validade | Desempate determinístico |
+
+A consulta deve usar SQL parametrizado, nunca concatenar `itemId`.
+
+## 8. F3: Alertas de umidade
+
+**Objetivo.** Sam é avisado antes de a umidade estragar biscoitos e bengalas de doce, a tempo de mover ou cobrir o estoque sensível.
+
+**SCO usado:** Integração de Dados, KPIs de Negócio e Gestão de Problemas.
+
+**Fluxo**
+
+1. Uma produção de Interoperability tem um *Business Service* com chamada periódica (padrão 1 hora; configurável).
+2. Um *Business Operation* HTTP consulta a Open-Meteo (`relative_humidity_2m`, atual e previsão das próximas 24 a 48 horas) para as coordenadas do armazém.
+3. As leituras são gravadas em uma tabela `HumidityReading` (timestamp, localização, umidade relativa, origem: observado ou previsto).
+4. Um *Business Process* compara com o limite (padrão 70%) e, se excedido, abre um **problema** na Gestão de Problemas do SCO descrevendo local, valor, horário e produtos sensíveis em estoque.
+5. Um KPI `WarehouseHumidity` expõe a umidade atual, a máxima prevista e o estado do alerta para o painel.
+
+**Requisitos**
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| F3.1 | Coordenadas do armazém vêm dos dados do SCO; se ausentes, de configuração com valor padrão documentado | Teste com e sem coordenadas |
+| F3.2 | Limite e intervalo configuráveis em uma classe de configuração única | Alterar o limite muda o alerta sem recompilar |
+| F3.3 | Um alerta por episódio: enquanto a umidade continua acima do limite, não abrir problemas duplicados; fechar ou atualizar quando voltar ao normal (com histerese de 5 pontos) | Teste com série sintética |
+| F3.4 | Falha da API externa não derruba a produção: registra erro, mantém a última leitura e marca o KPI como "desatualizado" | Teste com resposta simulada de erro |
+| F3.5 | **Modo offline determinístico:** um arquivo de fixture com leituras permite a demo e os testes sem internet | `docker compose up` funciona sem rede |
+| F3.6 | O texto do problema lista os produtos sensíveis em estoque (biscoitos, bengalas, pão de gengibre; lista configurável) | Conteúdo verificado em teste |
+
+O dataset é de 2026 e a data de referência é fixa; por isso, o modo offline (F3.5) é o caminho principal da demo e a chamada real à Open-Meteo é um modo "live" opcional. O README deve explicar os dois.
+
+## 9. F4: Painel do armazém
+
+**Objetivo.** Uma única tela em que Sam, na segunda-feira de manhã, vê o estado do armazém e sabe o que fazer primeiro.
+
+**SCO usado:** Cubo Analítico, KPIs de Negócio e Painel de Controle (dashboard do IRIS BI).
+
+**Nome do produto: Sleigh Board** (o "painel do trenó"), com o subtítulo "Holiday supply chain command center" sempre visível no topo do painel. Repositório sugerido: `crunchco-sleigh-board`. O concurso pede um painel, então o produto tem **uma única tela** com **8 widgets**, sem telas de detalhe.
+
+**Layout (de cima para baixo, o mais urgente primeiro)**
+
+| # | Widget (título na tela) | O que mostra | Origem |
+| --- | --- | --- | --- |
+| 1 | Frost Watch | Faixa de alerta de umidade: valor atual, limite de 70% e estado | F3 |
+| 2 | Near-expiry stock | % do estoque com validade em até 21 dias, com a quantidade perto do vencimento e o total | KPI `NearExpiryStockPct` |
+| 3 | Sales orders on time | % de pedidos de venda em dia sobre o total vencido até a data de referência, com as contagens: atrasados, em dia e total | KPI `SalesOrdersOnTimePct` (medidas `LateSalesOrders` e `OnTimeSalesOrders`) |
+| 4 | Supplier on-time rate | Pontualidade geral de fornecedores, com meta de 90%, entregas no prazo e total | KPI `OnTimeDelivery` |
+| 5 | Pack first | Item, lote, validade e quantidade do próximo lote a embalar | F2 |
+| 6 | Naughty or Nice | 5 piores fornecedores: pontualidade e atraso médio | F1 |
+| 7 | Fresh by Christmas | Estoque por faixa de validade: vencido, até 21 dias, 22 a 45 dias, mais de 45 dias | Cubo de estoque |
+| 8 | Revenue by product | Receita total por produto, em barras | Cubo de vendas |
+
+**Requisitos**
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| F4.1 | Cubo de estoque com dimensões produto, lote, localização e faixa de validade | MDX por faixa de validade funciona |
+| F4.2 | KPI `NearExpiryStockPct`: valor em estoque com validade dentro da janela, dividido pelo valor total (ou por quantidade, se não houver custo; decidir na Fase 0), exibido também com a contagem e o total | Confere com SQL de referência |
+| F4.3 | KPI `SalesOrdersOnTimePct` = pedidos de venda em dia / total de pedidos vencidos até a data de referência. **Em dia:** enviado até a data prometida. **Atrasado:** enviado depois da data prometida, ou não enviado com a data prometida já passada. Pedidos em aberto com data prometida futura ficam fora do total e aparecem à parte. Medidas `LateSalesOrders` e `OnTimeSalesOrders` exibidas junto, com meta configurável (padrão 95%). Definição final ajustada aos campos reais do SCO na Fase 0 | Confere com SQL de referência; atrasados + em dia = total; casos de borda testados (envio parcial, sem data prometida) |
+| F4.4 | Widget de receita total por produto (cubo de vendas) | Soma igual ao total geral |
+| F4.5 | Dashboard publicado automaticamente na instalação e com URL documentada no README | Abre após `docker compose up`, sem passos manuais |
+| F4.6 | Todo título, rótulo e legenda em inglês, com título temático e descrição clara (ver Identidade visual) | Revisão manual |
+| F4.7 | Cada KPI tem meta e cor (verde, âmbar, vermelho) com limites configuráveis, e o estado aparece também como texto | Limites documentados; estado legível sem cor |
+| F4.8 | Tela única com exatamente os 8 widgets da tabela de layout, na ordem indicada | Contagem e ordem conferidas na revisão |
+| F4.9 | Paleta da Identidade visual aplicada ao dashboard | Revisão visual; limitações do IRIS BI registradas no README |
+| F4.10 | **Opcional, só depois de todo o restante da Etapa 5:** modo escuro com botão para alternar. Caminho 1: tema nativo do IRIS BI, se a Fase 0 mostrar que existe. Caminho 2: página HTML simples servida pelo IRIS que embute o dashboard e troca o tema por CSS (sem React). Caminho 3: segundo dashboard escuro com link "Switch to dark mode". Paleta escura sugerida: fundo `#0F1F18`, cartões `#16291F`, texto `#F2EFE6`, com estados mais claros e a mesma regra de acessibilidade. Não usar React nem outro framework de frontend | Botão alterna sem perder dados nem estado; se nenhum caminho for viável, registrar no README e não entregar |
+
+**Regra de design:** no máximo 8 widgets; se um número não muda uma decisão de Sam, não entra.
+
+### Identidade visual (tema Natal)
+
+| Uso | Cor |
+| --- | --- |
+| Fundo | neve `#FAFAF7`, cartões brancos |
+| Cabeçalho e títulos | verde pinheiro `#14452F` |
+| Destaque | vermelho natalino `#B3202A` |
+| Detalhes e bordas | dourado `#C9A227` |
+| Umidade e informação | azul gelo `#DCE9F2`, texto `#2F6FA8` |
+| Texto | `#1F2A24` |
+| Estado bom | verde `#2E7D4F` |
+| Estado atenção | âmbar `#E0A100` |
+| Estado crítico | vermelho `#C0262D` |
+
+**Acessibilidade:** a cor nunca fica sozinha. Todo estado leva o rótulo OK, ATENÇÃO ou CRÍTICO, por causa do daltonismo (verde e vermelho). A umidade é informação, não erro, e fica em azul até passar do limite.
+
+**Regras de nomes**
+
+1. O que Sam vê (títulos de widget, subtítulo, README) usa o tema natalino, sempre com uma descrição clara ao lado.
+2. O código não tem tema: identificadores em inglês técnico (`OnTimeDelivery`, `NearExpiryStockPct`, `SalesOrdersOnTimePct`, `WarehouseHumidity`).
+3. **Pendência para a Fase 0:** confirmar quanto o IRIS BI permite personalizar cores, fundo, títulos de widget e tema escuro; se algo da paleta não for possível, registrar a limitação no README e usar a alternativa mais próxima.
+
+## 10. Plano de implementação
+
+O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de 0 a 7. O autor pede ao Claude Code **uma etapa por vez**. Cada etapa tem janela, tarefas em lista, bônus que ela entrega e um critério de saída. O Claude Code não começa a etapa seguinte antes de os testes e o critério de saída da anterior passarem, e ao fim de cada etapa faz um commit e relata o que passou e o que ficou em aberto.
+
+| Etapa | Entrega | Bônus que ela entrega | Janela |
+| --- | --- | --- | --- |
+| 0 | Descoberta do dataset e do SCO | Bug no SCO (oportunista) | 07 a 08/12 |
+| 1 | Esqueleto, Docker, IPM e instalação | Docker (2), IPM (2, parte 1) | 08 a 10/12 |
+| 2 | Dataset próprio e F1 (KPI de fornecedor) | Dataset próprio (3), Python embarcado (3) | 10 a 12/12 |
+| 3 | F2 (API do próximo lote) e documentação interativa | Ideia da Comunidade (4) | 12 a 14/12 |
+| 4 | F3 (alerta de umidade) | — | 14 a 16/12 |
+| 5 | F4 (painel Sleigh Board) | — | 16 a 18/12 |
+| 6 | Polimento, publicação e congelamento do código | IPM (parte 2), demo online (2, opcional) | 18 a 20/12 |
+| 7 | Sem código: vídeo, artigos, pesquisa e provas no README | Vídeo (3), artigos (2 + 1), pesquisa (1) | 21 a 27/12 |
+
+**Folga:** o código congela em 20/12 às 23h59 (leste dos EUA, ou seja, 01h59 de 21/12 em São Paulo). Planejar terminar o código em 19/12 e usar o último dia só para correções.
+
+**Se faltar tempo, cortar nesta ordem:** (1) widgets extras do painel, (2) modo "live" da Open-Meteo (manter só o offline), (3) OpenAPI formal. Nunca cortar: testes, README e instalação com um comando.
+
+### Etapa 0: Descoberta
+
+**Janela:** 07 a 08/12. **Pedido ao Claude Code:** "Leia o SDD inteiro e execute somente a Etapa 0. Pare no fim e espere minha aprovação."
+
+- [ ] Subir a imagem do SCO e instalar o app `sc-developer-contest-setup`
+- [ ] Documentar em `docs/DATA_DISCOVERY.md` as tabelas relevantes (colunas, tipos, chaves, contagem de linhas)
+- [ ] Identificar data prometida e data real de entrega, lote e validade, status de pedidos e a localização do armazém
+- [ ] Verificar o que o SCO já oferece: cubos, KPIs, dashboard de exemplo, API REST e criação de problemas por código
+- [ ] Confirmar a data de referência do dataset e dados inconsistentes
+- [ ] Confirmar se a imagem traz Embedded Python e IPM
+- [ ] Ver quanto o IRIS BI permite personalizar cores, fundo e títulos de widget
+- [ ] Ler `GREST_intro`, `GREST_discover_doc` e `%iKnow.REST.Utils` e registrar o que reaproveitar na documentação interativa
+- [ ] Conferir a licença do Swagger UI
+- [ ] Decidir o namespace (próprio ou do SCO) e registrar o motivo
+- [ ] Criar `docs/SCO_BUGS.md` e anotar qualquer bug do SCO com passos para reproduzir
+- [ ] Atualizar este SDD com os nomes reais e listar as divergências
+
+**Critério de saída:** `docs/DATA_DISCOVERY.md` completo e aprovado pelo autor.
+
+### Etapa 1: Esqueleto, Docker, IPM e instalação
+
+**Janela:** 08 a 10/12. **Bônus:** Docker (2), IPM (2, primeira parte). **Pedido:** "Execute somente a Etapa 1."
+
+- [ ] Criar a estrutura do repositório (seção 5), `LICENSE` open source e `.gitignore`
+- [ ] `module.json` com o nome do pacote IPM e o comando de instalação
+- [ ] `Dockerfile` e `docker-compose.yml` a partir da imagem exata do SCO
+- [ ] Classe `Config` (data de referência, janela de 21 dias, limite de umidade, meta de pontualidade, modo da fonte de umidade)
+- [ ] `Installer` idempotente
+- [ ] Script único de testes (`%UnitTest`) e um teste de instalação
+- [ ] Esqueleto do README em inglês, com TL;DR e a Tabela de Bônus vazia (modelo da seção 13)
+
+**Critério de saída:** `docker compose up` sobe o SCO com o app instalado; o pacote instala via IPM em ambiente local; os testes rodam.
+
+### Etapa 2: Dataset próprio e F1 (KPI de fornecedor)
+
+**Janela:** 10 a 12/12. **Bônus:** dataset próprio (3), Python embarcado (3). **Pedido:** "Execute somente a Etapa 2."
+
+- [ ] Criar `data/own_dataset/` com os cenários da seção 13 e `data/own_dataset/README.md`
+- [ ] Carregar o dataset pelo `Installer`
+- [ ] F1.1 a F1.5 (seção 6): cubo, medidas, KPI `OnTimeDelivery`, piores 5 fornecedores, "sem dados"
+- [ ] Método em Embedded Python para atraso médio e percentil 90 por fornecedor, chamado pelo serviço do F1
+- [ ] Testes de cada critério, com SQL de referência
+- [ ] Atualizar a Tabela de Bônus do README (dataset e Python)
+
+**Critério de saída:** F1.1 a F1.5 passam em teste, o dataset carrega na instalação e o método Python bate com o SQL de referência.
+
+### Etapa 3: F2 (API do próximo lote) e documentação interativa
+
+**Janela:** 12 a 14/12. **Bônus:** ideia da Comunidade (4). **Pedido:** "Execute somente a Etapa 3."
+
+- [ ] F2.1 a F2.6 (seção 7): regra FEFO, janela de 21 dias, erros padronizados
+- [ ] Classe base `CrunchCo.REST.DocsBase`, `/openapi.json` e `/docs` com Swagger UI local (I1 a I5)
+- [ ] F2 herdando a classe base; segundo dispatch class de exemplo com `/docs` só por herança
+- [ ] `docs/openapi.yaml` gerado ou conferido pela classe base
+- [ ] Exemplos `curl` e a seção "How this differs from what IRIS already provides" no README (I6)
+- [ ] Reconferir no portal o status da ideia DPI-I-767 (I7)
+- [ ] Atualizar a Tabela de Bônus do README (ideia)
+
+**Critério de saída:** F2.1 a F2.6 passam, `/docs` abre sem internet e o Try it out retorna o próximo lote.
+
+### Etapa 4: F3 (alerta de umidade)
+
+**Janela:** 14 a 16/12. **Pedido:** "Execute somente a Etapa 4."
+
+- [ ] Produção de Interoperability: serviço periódico, operação HTTP para a Open-Meteo e processo de comparação com o limite
+- [ ] Tabela `HumidityReading` e arquivo `data/humidity_fixture.csv` para o modo offline
+- [ ] F3.1 a F3.6 (seção 8): alerta único por episódio, histerese, falha da API sem derrubar a produção, produtos sensíveis no problema
+- [ ] KPI `WarehouseHumidity`
+- [ ] Testes com série sintética e resposta de erro simulada
+
+**Critério de saída:** F3.1 a F3.6 passam e `docker compose up` funciona sem internet, com o alerta aparecendo no modo offline.
+
+### Etapa 5: F4 (painel Sleigh Board)
+
+**Janela:** 16 a 18/12. **Pedido:** "Execute somente a Etapa 5."
+
+- [ ] Cubo de estoque e KPIs `NearExpiryStockPct` e `SalesOrdersOnTimePct` (com `LateSalesOrders` e `OnTimeSalesOrders`)
+- [ ] Dashboard único com os 8 widgets na ordem da seção 9, publicado automaticamente na instalação
+- [ ] Paleta e nomes temáticos (identidade visual da seção 9), com estado sempre em texto além da cor
+- [ ] F4.1 a F4.9 com testes e SQL de referência
+- [ ] Registrar no README as limitações de personalização do IRIS BI, se houver
+- [ ] **Opcional, só se tudo acima estiver pronto:** modo escuro (F4.10)
+
+**Critério de saída:** F4.1 a F4.9 passam e o painel abre após `docker compose up`, sem passos manuais.
+
+### Etapa 6: Polimento, publicação e congelamento do código
+
+**Janela:** 18 a 20/12 (terminar o código em 19/12 e usar o último dia só para correções). **Bônus:** IPM (segunda parte), demo online (opcional). **Pedido:** "Execute somente a Etapa 6."
+
+- [ ] README final em inglês: TL;DR, instalação passo a passo, como abrir o painel, a API e o alerta, decisões de design e testes
+- [ ] Publicar o pacote IPM e documentar o comando de instalação e como conferir o resultado
+- [ ] Cadastrar o app no Open Exchange com o mesmo README do GitHub
+- [ ] Instalar do zero em máquina limpa, seguindo só o README
+- [ ] Rodar todos os testes e conferir o checklist de entrega da seção 11
+- [ ] Opcional: demo online no Developer Cloud, com URL e credenciais no README
+- [ ] Reconferir a ideia DPI-I-767 e fechar a Tabela de Bônus com provas e `+`
+- [ ] Congelar o código até 20/12 às 23h59 (horário do leste dos EUA)
+
+**Critério de saída:** checklist da seção 11 completo e app aprovado para o concurso.
+
+### Etapa 7: Sem código (votação)
+
+**Janela:** 21 a 27/12. Não há mudança de código; só itens que não exigem alteração do aplicativo. Esta etapa é do autor, com o Claude Code apenas para rascunhos.
+
+- [ ] Vídeo de até 5 minutos: "Sam na segunda-feira" (pergunta, o que ele vê no Sleigh Board, decisão)
+- [ ] 1º artigo na Comunidade de Desenvolvedores (por exemplo, o KPI de fornecedor ou a escolha do próximo lote)
+- [ ] 2º artigo: tradução do primeiro para o português
+- [ ] Responder à pesquisa do concurso
+- [ ] Adicionar links e `+` na Tabela de Bônus do README para vídeo, artigos e pesquisa
+
+**Critério de saída:** todos os pedidos de bônus constam na Tabela de Bônus do README até 27/12 às 23h59 (horário do leste dos EUA).
+
+## 11. Testes, README e entrega
+
+**Testes (`%UnitTest`)**
+
+- Um conjunto por funcionalidade (`Test.F1`, `Test.F2`, `Test.F3`, `Test.F4`), mais um teste de instalação.
+- Dados de teste determinísticos e pequenos, com a data de referência fixa; os resultados esperados vêm de SQL de referência escrito à parte.
+- Todos os critérios de aceite das seções 6 a 9 viram pelo menos um teste.
+- Um script único (`make test` ou equivalente) roda tudo dentro do container e falha com código diferente de zero.
+
+**README (inglês, na raiz do repositório e idêntico na página do Open Exchange)**
+
+1. **TL;DR** no topo: o que é, para quem, como subir em um comando.
+2. O problema de Sam e a solução, por tarefa.
+3. Pré-requisitos e instalação passo a passo (Docker Compose e, alternativamente, IPM).
+4. Como abrir o painel, chamar a API (exemplos `curl`) e ver o alerta de umidade.
+5. Demonstração: vídeo (link) e/ou descrição com capturas de tela.
+6. Decisões de design e premissas dos dados.
+7. Como rodar os testes.
+8. Tabela de Bônus obrigatória, no modelo da seção 13.
+9. Autor e link do perfil da Developer Community.
+
+**Checklist de entrega**
+
+- [ ] Repositório público no GitHub ou GitLab com licença open source
+- [ ] Instalação testada do zero em máquina limpa, seguindo só o README
+- [ ] Usa a imagem exata do SCO exigida
+- [ ] README idêntico no repositório e no Open Exchange, com TL;DR
+- [ ] Vídeo ou descrição de funcionamento
+- [ ] App cadastrado no Open Exchange (nova submissão) e aprovado pela organização
+- [ ] Código congelado até 20/12/2026 23h59 (leste dos EUA)
+- [ ] Tabela de Bônus preenchida, se aplicável
+- [ ] Artigo ou vídeo extra publicado na votação (21 a 27/12), se desejado
+
+## 12. Regras de trabalho para o Claude Code
+
+Instruções diretas ao agente que vai implementar. Copiar esta seção também para o `CLAUDE.md` do repositório.
+
+1. **Leia este spec inteiro antes de agir** e comece pela Fase 0. Não escreva código de produto antes de `docs/DATA_DISCOVERY.md` existir e o autor aprovar.
+2. **Nunca invente** nomes de tabelas, classes ou campos do SCO. Se não conseguir confirmar no ambiente, marque como suposição e pergunte.
+3. **Tudo em inglês**: código, comentários, commits, mensagens, README. Apenas este spec é em português.
+4. **Somente IRIS**: ObjectScript, SQL, IRIS BI, Interoperability, `%CSP.REST`, `%UnitTest`, IPM. Python apenas como Embedded Python no ponto definido na seção 13; sem Node ou outras linguagens no produto.
+5. **Uma fase por vez.** Ao fim de cada fase: rode os testes, atualize o README, faça um commit com mensagem clara e relate o que passou e o que ficou em aberto.
+6. **Teste primeiro** sempre que possível: escreva o teste do critério de aceite (F1.x a F4.x) e depois a implementação.
+7. **Nada de "hoje" do sistema:** use a data de referência configurável em toda regra de negócio.
+8. **SQL parametrizado**, sem concatenar entrada do usuário; tratar erros com códigos e mensagens consistentes.
+9. **Não altere dados mestres do SCO**; apenas leia, exceto para criar problemas (F3).
+10. **Mantenha o escopo.** Se surgir uma ideia fora das seções 6 a 9, anote em `docs/IDEAS.md` e não implemente.
+11. **Reprodutibilidade:** o resultado final deve subir com um único `docker compose up`, sem passos manuais, e ser validado em um ambiente limpo.
+12. **Quando houver ambiguidade ou conflito** entre este spec e o dataset real, pare e pergunte ao autor em vez de decidir sozinho.
+
+**Definition of Done do projeto:** todas as linhas de aceite F1.x a F4.x passam em teste automatizado, o checklist da seção 11 está completo e uma pessoa de fora consegue instalar e usar o app seguindo só o README.
+
+## 13. Bônus de tecnologia
+
+Os bônus saíram em 04/12/2026: até 29 pontos em 12 categorias. Este spec mira cerca de 26. Só vale o que estiver na **Tabela de Bônus do README**; pedido por Discord, e-mail, mensagem ou comentário não conta. Depois de 20/12 não há mais mudança de código (só correções críticas a critério dos organizadores, sem nova funcionalidade); vídeo, artigos e pesquisa podem ser adicionados até 27/12.
+
+| Bônus | Pts | Decisão | O que entregar | Prazo |
+| --- | --- | --- | --- | --- |
+| Criar o próprio dataset | 3 | Sim | Conjunto extra de entregas e lotes com validades variadas e casos de borda, carregado como entrada do app pelo instalador, documentado contra o modelo de dados do SCO | Código, 20/12 |
+| Docker | 2 | Sim | `docker-compose.yml` e comandos no README para rodar o app com o SCO e testar uma tarefa de dados | Código, 20/12 |
+| Pacote IPM | 2 | Sim | Pacote publicado, comando de instalação no README e como conferir que funcionou | Código, 20/12 |
+| Python embarcado | 3 | Sim | Um ponto único e real em Embedded Python (ver abaixo) | Código, 20/12 |
+| Implementar uma Ideia da Comunidade | 4 | Sim: Automatically Expose Interactive API Documentation | Ideia marcada como Oportunidade da Comunidade no Portal de Ideias, com link no README e explicação de como ajuda Sam | Código, 20/12 |
+| Achar bug no SCO | até 3 | Oportunista | Bug reproduzível com passos (2 pontos pelo 1º, 1 pelo 2º), registrado em `docs/SCO_BUGS.md` durante a Fase 0 | 20/12 |
+| Demo online | 2 | Opcional | URL e credenciais de demonstração no README. Hospedagem no InterSystems Developer Cloud (20 créditos, pedido por e-mail a openexchange.team@intersystems.com com nome e link do app, usando o e-mail do Open Exchange) | 20/12, só com tempo sobrando |
+| Vídeo (até 5 min) | 3 | Sim | Demo funcionando de "Sam na segunda-feira": a pergunta, o que ele vê no Sleigh Board, a decisão. Não vale vídeo promocional nem só slides | Até 27/12 |
+| 1º artigo na Comunidade | 2 | Sim | Artigo sobre o SCO (ex.: o KPI de fornecedor ou a escolha do próximo lote) | Até 27/12 |
+| 2º artigo | 1 | Sim | Tradução do 1º artigo para o português | Até 27/12 |
+| Responder à pesquisa | 1 | Sim | Pesquisa do concurso sobre criar conteúdo com o SCO | Até 27/12 |
+| Visualização de BI | 3 | **Não** | Só Power BI ou Tableau contam (a organização confirmou que Superset e Metabase não valem, e o BI nativo do IRIS também não conta). Exige licença e configuração fora do container | — |
+
+**Python embarcado: onde e como.** O cálculo das estatísticas de atraso por fornecedor (atraso médio e percentil 90 em dias) é um método em Embedded Python (`Language = python`), chamado pelo serviço do F1. As regras de negócio críticas (F2, janela de 21 dias, alertas) seguem em ObjectScript. Resultado verificável contra o SQL de referência. Confirmar na Fase 0 que a imagem do SCO traz Embedded Python.
+
+**Dataset próprio.** Arquivos em `data/own_dataset/`, carregados pelo `Installer`, com um README curto (`data/own_dataset/README.md`) dizendo quais objetos e campos do SCO preenchem e que cenários cobrem (lote vencido, lote com menos de 21 dias, fornecedor sempre atrasado, fornecedor pontual, entrega parcial). Os testes das seções 6 a 9 podem usar esse dataset.
+
+**Ideia da Comunidade.** Escolhida: "Automatically Expose Interactive API Documentation" (Portal de Ideias, categoria Developer Experience, status Oportunidade da Comunidade). A ideia pede documentação interativa automática, como /docs, para dispatch classes baseados em %CSP.REST. Ajuda o Sam porque a equipe do armazém testa a API F2 no navegador, sem curl. Descartadas: carregar datasets do Kaggle (exige credenciais e rede, quebra a instalação sem passos manuais) e adaptador de WhatsApp (exige conta e API do WhatsApp Business, quebra a demo offline).
+
+**Escopo da implementação da ideia**
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| I1 | Classe base reutilizável (proposta: `CrunchCo.REST.DocsBase`, estendendo `%CSP.REST`) que gera o JSON OpenAPI a partir do `UrlMap` do dispatch class e o serve em uma rota `/openapi.json` | Teste: o JSON é válido e lista todas as rotas da API F2 |
+| I2 | Rota `/docs` com Swagger UI, com todos os arquivos dentro do repositório (sem CDN) | Abre sem internet |
+| I3 | A API F2 herda da classe base, sem código extra de documentação por rota além do necessário | `/docs` mostra `GET /items/:id/next-batch` e o botão Try it out retorna o próximo lote |
+| I4 | Outro dispatch class qualquer ganha `/docs` apenas herdando a classe base | Exemplo mínimo no README e teste |
+| I5 | Licença dos arquivos do Swagger UI conferida e incluída no repositório (`THIRD_PARTY_LICENSES`) | Arquivo presente e citado no README |
+| I6 | README com o link da ideia, o que foi implementado e como isso ajuda o Sam | Revisão manual |
+| I7 | **Fase 0:** ideia confirmada em 07/12/2026 (DPI-I-767, Oportunidade da Comunidade desde 20/08/2025, 6 votos); reconferir status e implementações de outros membros até 20/12 e anotar o link | Link e status registrados em `docs/DATA_DISCOVERY.md` |
+
+Se a ideia deixar de ser elegível na Fase 0, a segunda opção é o carregador de datasets do Kaggle, com um dataset de exemplo incluído no repositório para não depender de rede na instalação. A `docs/openapi.yaml` da seção 7 passa a ser gerada ou conferida por essa classe base.
+
+**Ajustes após ler a página da ideia (DPI-I-767)**
+
+- **Rotas relativas à aplicação:** `/docs` e `/openapi.json` ficam sob o mesmo caminho da API, por exemplo `/crunchco/api/v1/docs`, como no exemplo da ideia (`/myapp/patientapi/docs`).
+- **Documentação sempre em dia:** o JSON é gerado a partir do `UrlMap` e das assinaturas dos métodos, com cache invalidado quando a classe é recompilada. Nunca um arquivo fixo.
+- **Fase 0:** ler as seções `GREST_intro` e `GREST_discover_doc` da documentação do IRIS (indicadas por Benjamin De Boe, da InterSystems, nos comentários) e a classe `%iKnow.REST.Utils`, que gera uma definição Swagger mas é deprecated e interna: serve só de referência, sem dependência no código. Registrar em `docs/DATA_DISCOVERY.md` o que o IRIS já oferece e o que a classe base acrescenta.
+- **README:** incluir uma seção "How this differs from what IRIS already provides", para os juízes entenderem o valor adicional.
+- **Risco:** outro membro (Ashok Kumar Thangavel, autor da ideia) comentou que pensa em criar uma interface `/docs` parecida com a do FastAPI. Reconferir a ideia em 20/12.
+- **Link para o README:** `https://ideas.intersystems.com/ideas/DPI-I-767` (conferir antes de publicar).
+
+**Tabela de Bônus (modelo do README)**
+
+| Bonus title | Proof | Added |
+| --- | --- | --- |
+| Create your own dataset |  |  |
+| Business Intelligence visualization |  |  |
+| Embedded Python |  |  |
+| Docker container usage |  |  |
+| IPM package deployment |  |  |
+| Online demo |  |  |
+| Implement an InterSystems Community Idea |  |  |
+| Find a bug in Supply Chain Orchestrator |  |  |
+| Complete the survey |  |  |
+| First article on Developer Community |  |  |
+| Second article on Developer Community |  |  |
+| Video |  |  |
+
+Para cada bônus pedido: link ou evidência na coluna Proof e um `+` na coluna Added. As linhas dos bônus não pedidos ficam em branco, e a linha de BI fica sempre em branco.
