@@ -17,8 +17,14 @@ Parameter ExpiryWindowDays = 21;
 /// Relative humidity (%) above which a humidity alert is raised.
 Parameter HumidityThreshold = 70;
 
-/// Supplier on-time delivery target (%).
+/// Supplier on-time delivery target (%). At or above: OK.
 Parameter OnTimeTarget = 90;
+
+/// Supplier on-time rate (%) at or above which the status is WARNING (below the target). Below it: CRITICAL.
+Parameter OnTimeWarningFloor = 80;
+
+/// The warehouse Sleigh Board shows (SC_Data.Location uid). The own test dataset lives in LOC-TEST-001.
+Parameter WarehouseLocationId = "LOC-WARE-001";
 
 /// Humidity source: "offline" (bundled fixture) or "live" (Open-Meteo).
 Parameter HumiditySourceMode = "offline";
@@ -27,7 +33,7 @@ Parameter HumiditySourceMode = "offline";
 Parameter HumidityPollSeconds = 3600;
 
 /// Every known setting, in display order.
-Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,HumiditySourceMode,HumidityPollSeconds";
+Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds";
 
 /// Current value of a setting: the stored value, or its default.
 ClassMethod Get(key As %String) As %String
@@ -62,6 +68,12 @@ ClassMethod Reset()
 	do ..InitDefaults()
 }
 
+/// The configured warehouse (SC_Data.Location uid).
+ClassMethod Warehouse() As %String
+{
+	quit ..Get("WarehouseLocationId")
+}
+
 /// Reference date as a $HOROLOG day number.
 ClassMethod ReferenceDate() As %Integer
 {
@@ -91,10 +103,16 @@ ClassMethod Validate(key As %String, ByRef value As %String) As %Status [ Privat
 		quit:'$listfind($listbuild("offline", "live"), value) ..Error("CONFIG_INVALID_VALUE", "HumiditySourceMode must be 'offline' or 'live', got '"_value_"'")
 		quit $$$OK
 	}
+	if key = "WarehouseLocationId" {
+		set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM SC_Data.Location WHERE uid = ?", value)
+		quit:(value = "")||('rs.%Next())||(rs.%GetData(1) = 0) ..Error("CONFIG_UNKNOWN_LOCATION", "WarehouseLocationId must be an SC_Data.Location uid, got '"_value_"'")
+		quit $$$OK
+	}
 	// Numeric settings: key -> min^max
 	set range("ExpiryWindowDays") = "0^365"
 	set range("HumidityThreshold") = "0^100"
 	set range("OnTimeTarget") = "0^100"
+	set range("OnTimeWarningFloor") = "0^100"
 	set range("HumidityPollSeconds") = "60^86400"
 	quit:'$isvalidnum(value) ..Error("CONFIG_INVALID_NUMBER", key_" must be a number, got '"_value_"'")
 	set value = +value

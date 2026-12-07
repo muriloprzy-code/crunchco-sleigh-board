@@ -1,0 +1,6 @@
+ID,Name,Type,Status,PrimaryLocation
+SUP-T001,Test Always Late Treats,operational,Active,LOC-TEST-SUP-1
+SUP-T002,Test Punctual Pantry,operational,Active,LOC-TEST-SUP-2
+SUP-T003,Test Single Delivery Co.,commodity,Active,LOC-TEST-SUP-3
+SUP-T004,Test No Deliveries Inc.,commodity,Active,LOC-TEST-SUP-4
+SUP-T005,Test Edge Case Supply,commodity,Active,LOC-TEST-SUP-5

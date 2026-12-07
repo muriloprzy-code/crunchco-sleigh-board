@@ -27,6 +27,8 @@ Method TestDefaults()
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("OnTimeTarget"), 90, "Supplier on-time target defaults to 90%")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("HumiditySourceMode"), "offline", "Humidity source defaults to offline")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("HumidityPollSeconds"), 3600, "Humidity poll interval defaults to 1 hour")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("OnTimeWarningFloor"), 80, "On-time warning floor defaults to 80%")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("WarehouseLocationId"), "LOC-WARE-001", "Warehouse defaults to the contest warehouse")
 }
 
 Method TestReferenceDateIsNotSystemDate()
@@ -57,6 +59,9 @@ Method TestInvalidValuesAreRejected()
 		$listbuild("OnTimeTarget", -5),
 		$listbuild("HumiditySourceMode", "online"),
 		$listbuild("HumidityPollSeconds", 0),
+		$listbuild("OnTimeWarningFloor", 120),
+		$listbuild("WarehouseLocationId", ""),
+		$listbuild("WarehouseLocationId", "NO-SUCH-LOCATION"),
 		$listbuild("NoSuchSetting", 1))
 	set ptr = 0
 	while $listnext(cases, ptr, case) {

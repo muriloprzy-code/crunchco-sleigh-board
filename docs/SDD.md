@@ -92,6 +92,8 @@ Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/
 | Q8 | F2.4: limite inclusivo por dia (`DATE(expirationDate) >= referência + 21`) |
 | Q9 | F3.6: descrição curta (até 128 caracteres) e lista completa de produtos em `issueData` |
 | Q10 | IPM instalado no Dockerfile a partir de uma release fixa baixada no build |
+| Q11 (Etapa 2) | Dataset próprio num armazém separado, `LOC-TEST-001`; F1, F2 e o painel filtram pelo armazém configurado (`WarehouseLocationId`, padrão `LOC-WARE-001`) |
+| Q12 (Etapa 2) | Atraso médio e P90 contam só as entregas atrasadas |
 
 **Nomes reais (substituem as suposições deste spec)**
 
@@ -388,12 +390,12 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 
 **Janela:** 10 a 12/12. **Bônus:** dataset próprio (3), Python embarcado (3). **Pedido:** "Execute somente a Etapa 2."
 
-- [ ] Criar `data/own_dataset/` com os cenários da seção 13 e `data/own_dataset/README.md`
-- [ ] Carregar o dataset pelo `Installer`
-- [ ] F1.1 a F1.5 (seção 6): cubo, medidas, KPI `OnTimeDelivery`, piores 5 fornecedores, "sem dados"
-- [ ] Método em Embedded Python para atraso médio e percentil 90 por fornecedor, chamado pelo serviço do F1
-- [ ] Testes de cada critério, com SQL de referência
-- [ ] Atualizar a Tabela de Bônus do README (dataset e Python)
+- [x] Criar `data/own_dataset/` com os cenários da seção 13 e `data/own_dataset/README.md`
+- [x] Carregar o dataset pelo `Installer`
+- [x] F1.1 a F1.5 (seção 6): cubo, medidas, KPI `OnTimeDelivery`, piores 5 fornecedores, "sem dados"
+- [x] Método em Embedded Python para atraso médio e percentil 90 por fornecedor, chamado pelo serviço do F1
+- [x] Testes de cada critério, com SQL de referência
+- [x] Atualizar a Tabela de Bônus do README (dataset e Python)
 
 **Critério de saída:** F1.1 a F1.5 passam em teste, o dataset carrega na instalação e o método Python bate com o SQL de referência.
 

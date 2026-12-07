@@ -3,8 +3,9 @@
 Class CrunchCo.Test.Install Extends %UnitTest.TestCase
 {
 
-/// Row counts of the contest dataset (docs/DATA_DISCOVERY.md, section 2).
-Parameter EXPECTEDROWS = "Location:17,Product:24,Supplier:6,Customer:10,Carrier:3,ProductInventory:120,PurchaseOrder:1510,PurchaseOrderLine:2974,SupplyShipment:1777,SupplyShipmentLine:2786,SalesOrder:3620,SalesOrderLine:7161,SalesShipment:4204,SalesShipmentLine:6625,InventoryThreshold:24,DemandPlan:38";
+/// Row counts after installation: contest dataset (docs/DATA_DISCOVERY.md, section 2)
+/// plus the own dataset (data/own_dataset: 7 locations, 5 suppliers, 10 lots, 15 POs, 16 PO lines, 13 shipments, 13 shipment lines).
+Parameter EXPECTEDROWS = "Location:24,Product:24,Supplier:11,Customer:10,Carrier:3,ProductInventory:130,PurchaseOrder:1525,PurchaseOrderLine:2990,SupplyShipment:1790,SupplyShipmentLine:2799,SalesOrder:3620,SalesOrderLine:7161,SalesShipment:4204,SalesShipmentLine:6625,InventoryThreshold:24,DemandPlan:38";
 
 Method TestClassesInstalled()
 {
@@ -17,6 +18,25 @@ Method TestDatasetLoaded()
 {
 	do ..AssertExpectedRows("after installation")
 	do $$$AssertTrue(##class(CrunchCo.Installer).IsDatasetLoaded(), "IsDatasetLoaded() reports the dataset")
+}
+
+Method TestOwnDatasetLoaded()
+{
+	do $$$AssertTrue(##class(CrunchCo.Installer).IsOwnDatasetLoaded(), "IsOwnDatasetLoaded() reports the own dataset")
+	set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM SC_Data.SupplyShipment WHERE destinationLocationId = ?", "LOC-TEST-001")
+	do rs.%Next()
+	do $$$AssertEquals(rs.%GetData(1), 13, "13 own shipments go to the test warehouse")
+	set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM SC_Data.SupplyShipment WHERE destinationLocationId = ?", "LOC-WARE-001")
+	do rs.%Next()
+	do $$$AssertEquals(rs.%GetData(1), 1777, "Contest warehouse still has exactly the 1,777 contest shipments")
+}
+
+Method TestF1ArtifactsInstalled()
+{
+	do $$$AssertTrue(##class(%DeepSee.Utils).%CubeExists("SupplierDeliveries"), "SupplierDeliveries cube exists")
+	do $$$AssertEquals(##class(%DeepSee.Utils).%GetCubeFactCount("SupplierDeliveries"), 1790, "Cube is built with every supply shipment")
+	do $$$AssertTrue(##class(%DeepSee.Utils).%KPIExists("OnTimeDelivery"), "OnTimeDelivery KPI exists")
+	do $$$AssertTrue(##class(%DeepSee.Utils).%KPIExists("WorstSuppliers"), "WorstSuppliers KPI exists")
 }
 
 Method TestConfigInitialized()

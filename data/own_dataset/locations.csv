@@ -1,0 +1,8 @@
+ID,Name,Type,Status,Street,City,State,Country,Zip,Coordinates
+LOC-TEST-001,Sleigh Board Test Warehouse,Warehouse,Active,1 Test Way,Harrisburg,PA,USA,17111,"40.264070, -76.795410"
+LOC-TEST-002,Sleigh Board Test Warehouse Without Coordinates,Warehouse,Active,2 Test Way,Harrisburg,PA,USA,17111,
+LOC-TEST-SUP-1,LOC-TEST-SUP-1,Supplier,Active,10 Late Lane,Scranton,PA,USA,18503,"41.408969, -75.662412"
+LOC-TEST-SUP-2,LOC-TEST-SUP-2,Supplier,Active,20 Prompt Plaza,Lancaster,PA,USA,17603,"40.037876, -76.305514"
+LOC-TEST-SUP-3,LOC-TEST-SUP-3,Supplier,Active,30 Single St,York,PA,USA,17401,"39.962599, -76.727745"
+LOC-TEST-SUP-4,LOC-TEST-SUP-4,Supplier,Active,40 Quiet Rd,Reading,PA,USA,19601,"40.335648, -75.926874"
+LOC-TEST-SUP-5,LOC-TEST-SUP-5,Supplier,Active,50 Edge Ave,Allentown,PA,USA,18101,"40.602290, -75.471416"
