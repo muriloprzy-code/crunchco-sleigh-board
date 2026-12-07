@@ -74,6 +74,42 @@ O Claude Code deve, nesta ordem:
 5. Confirmar a data de referência real do dataset e se há dados inconsistentes (datas nulas, lotes sem validade, entregas parciais).
 6. Atualizar este spec com os nomes reais e **parar para o autor revisar** as divergências antes da Fase 1.
 
+### Resultado da Fase 0 (07/12/2026): nomes reais e divergências
+
+Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/SCO_BUGS.md`. Itens marcados **[Qn]** aguardam decisão do autor (seção 8 do DATA_DISCOVERY).
+
+**Nomes reais (substituem as suposições deste spec)**
+
+| Conceito no spec | Nome real no SCO |
+| --- | --- |
+| Pedidos de compra / linhas | `SC_Data.PurchaseOrder` / `SC_Data.PurchaseOrderLine` (classes `SC.Data.*`) |
+| Remessas de suprimentos / linhas | `SC_Data.SupplyShipment` / `SC_Data.SupplyShipmentLine` (1 remessa = 1 PO) |
+| Data real de entrega | `SupplyShipment.actualTimeOfArrival` |
+| Data prometida | `SupplyShipment.requestedTimeOfArrival` (= `PurchaseOrder.requestedDeliveryDate`) ou `committedTimeOfArrival` **[Q1]** |
+| Lote e validade | `SC_Data.ProductInventory`: 1 linha = 1 lote; id do lote = `uid` (`lotNumber` vazio) **[Q7]**; `expirationDate` (timestamp) |
+| Item | `productId` (`PART001`-`PART016` têm estoque; cestas `PROD001`-`PROD008` não) |
+| Pedidos de venda | `SC_Data.SalesOrder` (`committedShipDate`), `SalesOrderLine`, `SalesShipment` (`actualShipDate`), `SalesShipmentLine` |
+| Status | `orderStatus`: `Open`, `PartialShip`, `FullShip`, `Closed`; remessas: `Shipped`, `Delivered`. Não existe status "atrasado" |
+| Armazém | `SC_Data.Location` `LOC-WARE-001`, Harrisburg, PA; coordenadas só no texto `coordinates` = `"40.264070, -76.795410"` |
+| Problema (F3) | `SC.Data.Issue` / `SC_Data.Issue`; criação via `SC.Core.API.Data.IssueApiImpl.CreateIssue` ou `POST /api/SC/scdata/v1/issues` |
+| KPI de Negócio do SCO | `SC.Core.Analytics.KPI.KpiDefinition` via `POST /api/SC/scbi/v1/kpi/definitions` (não é `%DeepSee.KPI`) **[Q5]** |
+| Cubos do SCO | `SC.Core.Analytics.Cube.*`: `SupplyShipmentCube`, `ProductInventoryCube`, `SalesOrderCube`, `SalesOrderLineCube` e outros |
+| Produção | `SC.Core.BP.SCDefaultProduction`, já rodando no namespace `SC` |
+
+**Divergências e ajustes**
+
+1. O dataset não vem carregado: o instalador deve carregá-lo com `SC.Core.Util.DataLoader.LoadData(dir)` (a carga é parte da instalação, não escrita de dados mestres pelo app).
+2. IPM não vem na imagem: a Etapa 1 instala no Dockerfile **[Q10]**. Embedded Python existe (Python 3.12.3).
+3. A imagem do SCO não expõe a porta web: o compose precisa do contêiner `webgateway` (porta 52773).
+4. F1: o `SupplyShipmentCube` só tem `%COUNT` e usa o relógio do sistema para remessas não entregues; o F1 precisa de cubo próprio. Comparar datas por dia **[Q2]**.
+5. F2: só há 1 localização; validades distintas por item (o desempate F2.6 só é testável com o dataset próprio); um lote com quantidade 0.
+6. F3: só uma produção roda por namespace; proposta de usar o namespace `SC` e adicionar os hosts à produção do SCO **[Q6]**. `Issue.description` tem 128 caracteres **[Q9]**.
+7. F4.2: produtos sem custo; usar quantidade **[Q4]**. O `ProductInventoryCube` usa o relógio do sistema e janela de 7 dias; F4.1 precisa de cubo próprio com a data de referência.
+8. F4.3: o `SalesOrderCube` classifica envio no próprio dia como atrasado (BUG-1); calcular por SQL/cubo próprio. Pedidos enviados com data prometida futura **[Q3]**.
+9. F4.4: o `SalesOrderLineCube` do SCO serve como está (receita total 361.968,39 USD).
+10. Data de referência confirmada: 11/12/2026.
+11. Ideia DPI-I-767 reconferida em 07/12/2026: Community Opportunity, 6 votos, sem implementação anunciada.
+
 ## 4. Escopo
 
 O produto é um único app IRIS em que as três primeiras tarefas alimentam a quarta: o painel mostra o KPI de fornecedores, o próximo lote a embalar e os alertas de umidade em uma tela.
