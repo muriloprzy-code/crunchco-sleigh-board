@@ -76,7 +76,22 @@ O Claude Code deve, nesta ordem:
 
 ### Resultado da Fase 0 (07/12/2026): nomes reais e divergências
 
-Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/SCO_BUGS.md`. Itens marcados **[Qn]** aguardam decisão do autor (seção 8 do DATA_DISCOVERY).
+Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/SCO_BUGS.md`. Itens marcados **[Qn]** foram decididos pelo autor em 07/12/2026 (seção 8 do DATA_DISCOVERY).
+
+**Decisões aprovadas (07/12/2026)**
+
+| # | Decisão |
+| --- | --- |
+| Q1 | F1: data prometida = `SupplyShipment.requestedTimeOfArrival` (= `PurchaseOrder.requestedDeliveryDate`) |
+| Q2 | F1 e F4.3: comparar datas por dia (`DATE()`), não por timestamp |
+| Q3 | F4.3: total = pedidos com `committedShipDate <= data de referência`, enviados ou não; enviados com data prometida futura ficam fora |
+| Q4 | F4.2: `NearExpiryStockPct` por quantidade (não há custo) |
+| Q5 | KPIs como classes `%DeepSee.KPI` para o painel, e `OnTimeDelivery` também registrado como KPI de Negócio do SCO (`KpiDefinition`) |
+| Q6 | Namespace `SC`; hosts do F3 adicionados à `SC.Core.BP.SCDefaultProduction` de forma idempotente, sem alterar itens do SCO |
+| Q7 | F2: `batchId` = `uid` do `ProductInventory`; devolver também `lotNumber` quando houver |
+| Q8 | F2.4: limite inclusivo por dia (`DATE(expirationDate) >= referência + 21`) |
+| Q9 | F3.6: descrição curta (até 128 caracteres) e lista completa de produtos em `issueData` |
+| Q10 | IPM instalado no Dockerfile a partir de uma release fixa baixada no build |
 
 **Nomes reais (substituem as suposições deste spec)**
 
@@ -339,18 +354,18 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 
 **Janela:** 07 a 08/12. **Pedido ao Claude Code:** "Leia o SDD inteiro e execute somente a Etapa 0. Pare no fim e espere minha aprovação."
 
-- [ ] Subir a imagem do SCO e instalar o app `sc-developer-contest-setup`
-- [ ] Documentar em `docs/DATA_DISCOVERY.md` as tabelas relevantes (colunas, tipos, chaves, contagem de linhas)
-- [ ] Identificar data prometida e data real de entrega, lote e validade, status de pedidos e a localização do armazém
-- [ ] Verificar o que o SCO já oferece: cubos, KPIs, dashboard de exemplo, API REST e criação de problemas por código
-- [ ] Confirmar a data de referência do dataset e dados inconsistentes
-- [ ] Confirmar se a imagem traz Embedded Python e IPM
-- [ ] Ver quanto o IRIS BI permite personalizar cores, fundo e títulos de widget
-- [ ] Ler `GREST_intro`, `GREST_discover_doc` e `%iKnow.REST.Utils` e registrar o que reaproveitar na documentação interativa
-- [ ] Conferir a licença do Swagger UI
-- [ ] Decidir o namespace (próprio ou do SCO) e registrar o motivo
-- [ ] Criar `docs/SCO_BUGS.md` e anotar qualquer bug do SCO com passos para reproduzir
-- [ ] Atualizar este SDD com os nomes reais e listar as divergências
+- [x] Subir a imagem do SCO e instalar o app `sc-developer-contest-setup`
+- [x] Documentar em `docs/DATA_DISCOVERY.md` as tabelas relevantes (colunas, tipos, chaves, contagem de linhas)
+- [x] Identificar data prometida e data real de entrega, lote e validade, status de pedidos e a localização do armazém
+- [x] Verificar o que o SCO já oferece: cubos, KPIs, dashboard de exemplo, API REST e criação de problemas por código
+- [x] Confirmar a data de referência do dataset e dados inconsistentes
+- [x] Confirmar se a imagem traz Embedded Python e IPM
+- [x] Ver quanto o IRIS BI permite personalizar cores, fundo e títulos de widget
+- [x] Ler `GREST_intro`, `GREST_discover_doc` e `%iKnow.REST.Utils` e registrar o que reaproveitar na documentação interativa
+- [x] Conferir a licença do Swagger UI
+- [x] Decidir o namespace (próprio ou do SCO) e registrar o motivo
+- [x] Criar `docs/SCO_BUGS.md` e anotar qualquer bug do SCO com passos para reproduzir
+- [x] Atualizar este SDD com os nomes reais e listar as divergências
 
 **Critério de saída:** `docs/DATA_DISCOVERY.md` completo e aprovado pelo autor.
 

@@ -253,18 +253,20 @@ Confirmed from the class definitions in this instance:
 
 ## 8. Decisions proposed and open questions for the author
 
-### Namespace (proposed: use `SC`)
+### Namespace (approved: use `SC`)
 
-Proposed: install Sleigh Board in the **`SC` namespace**, code in package `CrunchCo`.
+Decision: install Sleigh Board in the **`SC` namespace**, code in package `CrunchCo`.
 Reasons: the `SC.Data` classes, SCO cubes, Business KPI engine and Issue API live there; a separate namespace would
 need package and global mappings to the `SC` database, and a production of its own would collide with SCO's
 interoperability runtime globals if mapped to the same database. F3 hosts are added to `SC.Core.BP.SCDefaultProduction`
 idempotently, the same way SCO Data Integration does it. Trade-off: the installer changes SCO's production
-configuration (adds its own items, never changes or removes SCO items). **Needs approval (Q6).**
+configuration (adds its own items, never changes or removes SCO items). Approved (Q6).
 
 ### Questions (the SDD says to stop and ask)
 
-| # | Question | Recommendation |
+**Status: all recommendations below were APPROVED by the author on 2026-12-07.** Stage 0 exit criterion met.
+
+| # | Question | Decision (approved) |
 | --- | --- | --- |
 | Q1 | F1 "promised date": `requestedTimeOfArrival` (= PO requested delivery date) or `committedTimeOfArrival`? | `requestedTimeOfArrival`: it is the date CrunchCo asked for on the PO, it is the only promise present on the PO, and it separates good from bad suppliers. Use one definition only. |
 | Q2 | Compare dates by day or by timestamp? | By **day** (`DATE()`), for F1 and F4.3. Timestamps mix 00:00 and 09:00 artificially. |
