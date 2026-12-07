@@ -48,7 +48,7 @@ A organização avalia complexidade e utilidade antes de aprovar a submissão, e
 
 **Idioma.** Este spec está em português. Tudo o que sair do repositório é em **inglês**: código, nomes de classes e campos, comentários, mensagens de erro, textos do painel e da API, README, commits e documentação.
 
-**Stack obrigatória.** ObjectScript e SQL do IRIS, `%CSP.REST` para a API, IRIS BI (cubos e KPIs) para análises e painel, Interoperability (Ens) para a integração de umidade, IPM (`module.json`) e Docker Compose sobre a imagem do SCO, `%UnitTest` para testes. Python só entra como Embedded Python, dentro do IRIS, em um ponto pequeno e útil definido na seção 13 (bônus); nenhum componente em Node ou outra linguagem faz parte do produto.
+**Stack obrigatória.** ObjectScript e SQL do IRIS, `%CSP.REST` para a API, IRIS BI (cubos e KPIs) para análises e painel, Interoperability (Ens) para a integração de umidade, IPM (`module.xml`) e Docker Compose sobre a imagem do SCO, `%UnitTest` para testes. Python só entra como Embedded Python, dentro do IRIS, em um ponto pequeno e útil definido na seção 13 (bônus); nenhum componente em Node ou outra linguagem faz parte do produto.
 
 **Decisões já tomadas**
 
@@ -115,7 +115,8 @@ Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/
 
 1. O dataset não vem carregado: o instalador deve carregá-lo com `SC.Core.Util.DataLoader.LoadData(dir)` (a carga é parte da instalação, não escrita de dados mestres pelo app).
 2. IPM não vem na imagem: a Etapa 1 instala no Dockerfile **[Q10]**. Embedded Python existe (Python 3.12.3).
-3. A imagem do SCO não expõe a porta web: o compose precisa do contêiner `webgateway` (porta 52773).
+3. A imagem do SCO tem servidor web próprio na porta 52773 (o setup do concurso só não publica essa porta e usa um `webgateway` à parte). Nosso compose publica 52773 direto, sem `webgateway` (corrigido na Etapa 1).
+12. O manifesto do IPM é `module.xml`, não `module.json`: o IPM 0.10.11 só lê `module.xml` (Etapa 1).
 4. F1: o `SupplyShipmentCube` só tem `%COUNT` e usa o relógio do sistema para remessas não entregues; o F1 precisa de cubo próprio. Comparar datas por dia **[Q2]**.
 5. F2: só há 1 localização; validades distintas por item (o desempate F2.6 só é testável com o dataset próprio); um lote com quantidade 0.
 6. F3: só uma produção roda por namespace; proposta de usar o namespace `SC` e adicionar os hosts à produção do SCO **[Q6]**. `Issue.description` tem 128 caracteres **[Q9]**.
@@ -152,7 +153,7 @@ F1, F2 e F3 são serviços independentes dentro de um único módulo IPM. O dash
 
 ```
 crunchco-sleigh-board/
-├── module.json                 # IPM manifest
+├── module.xml                  # IPM manifest
 ├── Dockerfile
 ├── docker-compose.yml          # SCO image + app, one command
 ├── README.md                   # English, TL;DR first
@@ -373,13 +374,13 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 
 **Janela:** 08 a 10/12. **Bônus:** Docker (2), IPM (2, primeira parte). **Pedido:** "Execute somente a Etapa 1."
 
-- [ ] Criar a estrutura do repositório (seção 5), `LICENSE` open source e `.gitignore`
-- [ ] `module.json` com o nome do pacote IPM e o comando de instalação
-- [ ] `Dockerfile` e `docker-compose.yml` a partir da imagem exata do SCO
-- [ ] Classe `Config` (data de referência, janela de 21 dias, limite de umidade, meta de pontualidade, modo da fonte de umidade)
-- [ ] `Installer` idempotente
-- [ ] Script único de testes (`%UnitTest`) e um teste de instalação
-- [ ] Esqueleto do README em inglês, com TL;DR e a Tabela de Bônus vazia (modelo da seção 13)
+- [x] Criar a estrutura do repositório (seção 5), `LICENSE` open source e `.gitignore`
+- [x] `module.xml` com o nome do pacote IPM e o comando de instalação
+- [x] `Dockerfile` e `docker-compose.yml` a partir da imagem exata do SCO
+- [x] Classe `Config` (data de referência, janela de 21 dias, limite de umidade, meta de pontualidade, modo da fonte de umidade)
+- [x] `Installer` idempotente
+- [x] Script único de testes (`%UnitTest`) e um teste de instalação
+- [x] Esqueleto do README em inglês, com TL;DR e a Tabela de Bônus vazia (modelo da seção 13)
 
 **Critério de saída:** `docker compose up` sobe o SCO com o app instalado; o pacote instala via IPM em ambiente local; os testes rodam.
 

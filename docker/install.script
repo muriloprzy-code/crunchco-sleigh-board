@@ -1,0 +1,7 @@
+set sc = $system.OBJ.Load("/tmp/zpm.xml", "ck") if $system.Status.IsError(sc) { do $system.OBJ.DisplayError(sc) do $system.Process.Terminate(, 1) }
+set sc = ##class(%IPM.Main).Shell("enable -map -globally") if $system.Status.IsError(sc) { do $system.OBJ.DisplayError(sc) do $system.Process.Terminate(, 1) }
+zn "SC"
+set sc = ##class(%IPM.Main).Shell("load /home/irisowner/app -v") if $system.Status.IsError(sc) { do $system.OBJ.DisplayError(sc) do $system.Process.Terminate(, 1) }
+if '##class(%Dictionary.CompiledClass).%ExistsId("CrunchCo.Installer") { write !, "CrunchCo.Installer was not compiled", ! do $system.Process.Terminate(, 1) }
+if '##class(CrunchCo.Installer).IsDatasetLoaded() { write !, "Contest dataset was not loaded", ! do $system.Process.Terminate(, 1) }
+halt

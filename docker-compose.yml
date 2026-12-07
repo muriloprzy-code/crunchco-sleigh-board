@@ -1,0 +1,12 @@
+# One command: `docker compose up -d --build`
+# Ports can be moved with SB_WEB_PORT / SB_SUPERSERVER_PORT, e.g. when the contest setup stack already uses 52773.
+services:
+  iris:
+    build:
+      context: .
+    image: crunchco-sleigh-board:latest
+    hostname: sleigh-board
+    ports:
+      - "${SB_WEB_PORT:-52773}:52773"
+      - "${SB_SUPERSERVER_PORT:-1972}:1972"
+    restart: unless-stopped

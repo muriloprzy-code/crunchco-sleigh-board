@@ -10,7 +10,7 @@ Everything below was confirmed against the running instance unless marked **ASSU
 
 | Item | Finding |
 | --- | --- |
-| Containers | `sco-ce-setup-sco-1` (SCO, superserver 1972) and `webgateway` (web, host port 52773 -> 80). The SCO container does **not** expose 52773 itself; HTTP goes through the separate Web Gateway container. Workbench at http://localhost:3000. |
+| Containers | `sco-ce-setup-sco-1` (SCO, superserver 1972) and `webgateway` (web, host port 52773 -> 80). The SCO image also runs its own web server on 52773 inside the container (HTTP 200 on `/csp/sys/UtilHome.csp`); the setup stack just does not publish it. Sleigh Board publishes 52773 directly and needs no Web Gateway (verified in Stage 1). Workbench at http://localhost:3000. |
 | Dataset state after setup | `setup.sh` does **not** load the dataset. All `SC_Data` tables were empty. |
 | How the dataset was loaded | SCO's own loader: `do ##class(SC.Core.Util.DataLoader).LoadData("/tmp/crunchco-dataset/")` after `docker cp dataset/. <container>:/tmp/crunchco-dataset/`. The contest CSV headers match this loader (they do **not** match the column names the Workbench "Load sample data" page expects). |
 | Load result | Every file except `BOM.csv` loaded with row counts identical to the CSVs (table in section 2). `LoadData` does not call `LoadBOM`; BOM is not needed by any feature. |

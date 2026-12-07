@@ -1,0 +1,68 @@
+/// Installation test: the app is installed, the contest dataset is loaded once,
+/// and running the installer again changes nothing.
+Class CrunchCo.Test.Install Extends %UnitTest.TestCase
+{
+
+/// Row counts of the contest dataset (docs/DATA_DISCOVERY.md, section 2).
+Parameter EXPECTEDROWS = "Location:17,Product:24,Supplier:6,Customer:10,Carrier:3,ProductInventory:120,PurchaseOrder:1510,PurchaseOrderLine:2974,SupplyShipment:1777,SupplyShipmentLine:2786,SalesOrder:3620,SalesOrderLine:7161,SalesShipment:4204,SalesShipmentLine:6625,InventoryThreshold:24,DemandPlan:38";
+
+Method TestClassesInstalled()
+{
+	for cls = "CrunchCo.Config", "CrunchCo.Installer" {
+		do $$$AssertTrue(##class(%Dictionary.CompiledClass).%ExistsId(cls), cls_" is compiled")
+	}
+}
+
+Method TestDatasetLoaded()
+{
+	do ..AssertExpectedRows("after installation")
+	do $$$AssertTrue(##class(CrunchCo.Installer).IsDatasetLoaded(), "IsDatasetLoaded() reports the dataset")
+}
+
+Method TestConfigInitialized()
+{
+	do $$$AssertTrue($data(^CrunchCo.Config("ReferenceDate")), "Installer stored the reference date")
+}
+
+Method TestInstallerIsIdempotent()
+{
+	merge saved = ^CrunchCo.Config
+	do $$$AssertStatusOK(##class(CrunchCo.Installer).Run(##class(CrunchCo.Installer).DefaultDataDir()), "Second run succeeds")
+	do ..AssertExpectedRows("after a second installer run")
+	set same = 1, key = ""
+	for {
+		set key = $order(saved(key), 1, value)
+		quit:key=""
+		if $get(^CrunchCo.Config(key)) '= value set same = 0
+	}
+	do $$$AssertTrue(same, "Second run keeps the stored configuration")
+}
+
+Method TestLoadedDatasetIsNotReloaded()
+{
+	// The dataset is already loaded, so the installer must not even look at the data directory.
+	set sc = ##class(CrunchCo.Installer).Run("/no/such/dir/")
+	do $$$AssertStatusOK(sc, "An already loaded dataset is skipped, whatever the data directory")
+	do ..AssertExpectedRows("after a run with a missing data directory")
+}
+
+Method TestMissingDataDirIsReported()
+{
+	set sc = ##class(CrunchCo.Installer).LoadDataset("/no/such/dir/")
+	do $$$AssertStatusNotOK(sc, "LoadDataset fails on a missing directory")
+	do $$$AssertTrue($system.Status.GetErrorText(sc) [ "INSTALL_DATA_DIR_NOT_FOUND", "Error carries INSTALL_DATA_DIR_NOT_FOUND")
+}
+
+Method AssertExpectedRows(when As %String)
+{
+	set pairs = $listfromstring(..#EXPECTEDROWS, ",")
+	set ptr = 0
+	while $listnext(pairs, ptr, pair) {
+		set table = $piece(pair, ":", 1), expected = $piece(pair, ":", 2)
+		set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM SC_Data."_table)
+		do rs.%Next()
+		do $$$AssertEquals(rs.%GetData(1), expected, "SC_Data."_table_" has "_expected_" rows "_when)
+	}
+}
+
+}

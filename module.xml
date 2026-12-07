@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Export generator="Cache" version="25">
+  <Document name="crunchco-sleigh-board.ZPM">
+    <Module>
+      <Name>crunchco-sleigh-board</Name>
+      <Version>0.1.0</Version>
+      <Description>Sleigh Board: holiday supply chain command center for InterSystems Supply Chain Orchestrator (supplier on-time KPI, next-expiring lot API, humidity alerts, warehouse dashboard).</Description>
+      <Keywords>supply chain,SCO,IRIS BI,KPI,REST,interoperability</Keywords>
+      <Author>
+        <Person>Murilo Przybyloviecz</Person>
+      </Author>
+      <Packaging>module</Packaging>
+      <SourcesRoot>src</SourcesRoot>
+      <SystemRequirements Interoperability="enabled"/>
+      <Resource Name="CrunchCo.PKG"/>
+      <UnitTest Name="/tests" Package="CrunchCo.Test" Phase="test"/>
+      <Invoke Class="CrunchCo.Installer" Method="RunFromModule" Phase="Activate" When="After" CheckStatus="true">
+        <Arg>${root}</Arg>
+      </Invoke>
+    </Module>
+  </Document>
+</Export>
