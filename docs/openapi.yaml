@@ -1,0 +1,131 @@
+openapi: "3.0.3"
+info:
+  title: "Sleigh Board API"
+  version: "1.0.0"
+  description: "Sleigh Board REST API (web application /crunchco/api/v1). F2: which lot of an item to pack next, by the FEFO rule (first expired, first out), skipping expired lots and lots too close to expiry to reach a store. Interactive documentation at /crunchco/api/v1/docs."
+servers:
+  - url: "/crunchco/api/v1"
+paths:
+  "/items/{itemId}/next-batch":
+    get:
+      operationId: "NextBatch"
+      tags:
+        - "Batches"
+      summary: "Get the next lot to pack for an item (FEFO)"
+      description: "Returns the in-stock lot of the item in the configured warehouse that expires first, among the lots that are not expired and have at least ExpiryWindowDays (default 21) days left on the reference date. Ties on expiration day go to the smaller quantity, then to the lowest lot id. Dates are compared by day."
+      parameters:
+        - name: "itemId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+          description: "Product id in SCO, for example PART003"
+        - name: "asOf"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "date"
+          description: "Reference date (YYYY-MM-DD). Defaults to the configured reference date (2026-12-11)."
+      responses:
+        "200":
+          description: "The next lot to pack"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/NextBatch"
+        "400":
+          description: "INVALID_AS_OF: asOf is not a valid YYYY-MM-DD date"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+        "404":
+          description: "ITEM_NOT_FOUND: no such item; NO_ELIGIBLE_BATCH: the item exists but no lot qualifies (details count the lots left out)"
+          content:
+            "application/json":
+              schema:
+                "$ref": "#/components/schemas/Error"
+security:
+  - basicAuth: []
+components:
+  schemas:
+    NextBatch:
+      type: "object"
+      properties:
+        itemId:
+          type: "string"
+          example: "PART003"
+        batchId:
+          type: "string"
+          description: "Lot id: the SCO ProductInventory uid"
+          example: "TEST-LOT-003-D"
+        lotNumber:
+          type: "string"
+          nullable: true
+          description: "SCO lotNumber, when SCO has one"
+        expirationDate:
+          type: "string"
+          format: "date"
+          example: "2027-01-01"
+        daysToExpire:
+          type: "integer"
+          example: 21
+        quantityOnHand:
+          type: "number"
+          example: 60
+        quantityUom:
+          type: "string"
+          example: "Each"
+        location:
+          type: "string"
+          description: "Warehouse location id"
+          example: "LOC-TEST-001"
+        asOf:
+          type: "string"
+          format: "date"
+          example: "2026-12-11"
+    Error:
+      type: "object"
+      properties:
+        error:
+          type: "object"
+          properties:
+            code:
+              type: "string"
+              enum:
+                - "UNAUTHORIZED"
+                - "ITEM_NOT_FOUND"
+                - "NO_ELIGIBLE_BATCH"
+                - "INVALID_AS_OF"
+                - "ROUTE_NOT_FOUND"
+                - "METHOD_NOT_ALLOWED"
+                - "INTERNAL_ERROR"
+            message:
+              type: "string"
+            details:
+              type: "object"
+              description: "NO_ELIGIBLE_BATCH only: how many lots were checked and why each was left out"
+              properties:
+                itemId:
+                  type: "string"
+                location:
+                  type: "string"
+                asOf:
+                  type: "string"
+                  format: "date"
+                windowDays:
+                  type: "integer"
+                lotsChecked:
+                  type: "integer"
+                expired:
+                  type: "integer"
+                expiringSoon:
+                  type: "integer"
+                outOfStock:
+                  type: "integer"
+  securitySchemes:
+    basicAuth:
+      type: "http"
+      scheme: "basic"
+      description: "IRIS user name and password"

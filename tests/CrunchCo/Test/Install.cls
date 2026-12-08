@@ -39,6 +39,22 @@ Method TestF1ArtifactsInstalled()
 	do $$$AssertTrue(##class(%DeepSee.Utils).%KPIExists("WorstSuppliers"), "WorstSuppliers KPI exists")
 }
 
+Method TestF2ArtifactsInstalled()
+{
+	do $$$AssertTrue(##class(CrunchCo.REST.SwaggerUI).IsLoaded(), "Swagger UI files stored in the database")
+	new $namespace
+	set $namespace = "%SYS"
+	for app = $lb("/crunchco/api/v1", "CrunchCo.Batch.API"), $lb("/crunchco/api/example", "CrunchCo.REST.Example") {
+		set path = $list(app, 1)
+		do $$$AssertTrue(##class(Security.Applications).Exists(path), path_" web application exists")
+		do ##class(Security.Applications).Get(path, .props)
+		do $$$AssertEquals($get(props("DispatchClass")), $list(app, 2), path_" dispatch class")
+		do $$$AssertEquals($get(props("NameSpace")), "SC", path_" namespace")
+		do $$$AssertEquals($get(props("AutheEnabled")), 96, path_" allows password and unauthenticated (docs only) access")
+		kill props
+	}
+}
+
 Method TestConfigInitialized()
 {
 	do $$$AssertTrue($data(^CrunchCo.Config("ReferenceDate")), "Installer stored the reference date")

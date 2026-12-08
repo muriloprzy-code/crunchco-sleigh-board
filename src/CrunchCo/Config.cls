@@ -80,6 +80,15 @@ ClassMethod ReferenceDate() As %Integer
 	quit $zdateh(..Get("ReferenceDate"), 3)
 }
 
+/// Strict YYYY-MM-DD parser: the $HOROLOG day, or "" when the value is not a real calendar date.
+ClassMethod ParseDate(value As %String) As %String
+{
+	quit:value'?4N1"-"2N1"-"2N ""
+	set h = $zdateh(value, 3, , , , , , , "")
+	quit:(h = "")||($zdate(h, 3) '= value) ""
+	quit h
+}
+
 ClassMethod IsKey(key As %String) As %Boolean
 {
 	quit ($length(key) > 0) && ($listfind($listfromstring(..#KEYS, ","), key) > 0)
@@ -95,8 +104,7 @@ ClassMethod Validate(key As %String, ByRef value As %String) As %Status [ Privat
 {
 	quit:'..IsKey(key) ..Error("CONFIG_UNKNOWN_KEY", "Unknown setting '"_key_"'")
 	if key = "ReferenceDate" {
-		set h = $zdateh(value, 3, , , , , , , "")
-		quit:(h = "")||($zdate(h, 3) '= value) ..Error("CONFIG_INVALID_DATE", "ReferenceDate must be a valid YYYY-MM-DD date, got '"_value_"'")
+		quit:..ParseDate(value)="" ..Error("CONFIG_INVALID_DATE", "ReferenceDate must be a valid YYYY-MM-DD date, got '"_value_"'")
 		quit $$$OK
 	}
 	if key = "HumiditySourceMode" {

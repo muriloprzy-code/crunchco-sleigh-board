@@ -238,6 +238,8 @@ Confirmed from the class definitions in this instance:
   Checked 2026-12-07: status **Community Opportunity** (since 2025-08-20), **6 votes**, 5 comments, created
   2025-07-01 by Ashok Kumar Thangavel, categories "Initial Developer Experience" / "InterSystems Products".
   No comment reports an implementation; the author said he is considering a FastAPI-style `/docs`. Recheck before 2026-12-20.
+  Rechecked 2026-12-07 (Stage 3): unchanged, still **Community Opportunity**, 6 votes, no published implementation
+  in the comments. Recheck again before 2026-12-20.
 - What IRIS already provides (GREST_intro, GREST_discover_doc):
   - Spec-first REST (`%REST.Spec` + generated `.disp` + `.impl`) and manual `%CSP.REST` dispatch classes.
   - `/api/mgmnt/v2/{ns}/{app}` serves the OpenAPI spec **only for spec-first apps**; the docs state these calls
@@ -249,7 +251,9 @@ Confirmed from the class definitions in this instance:
   served at `<app>/openapi.json`, and a local Swagger UI at `<app>/docs`, by inheritance only.
 - Swagger UI license: **Apache-2.0**, with a `NOTICE` file ("swagger-ui, Copyright 2020-2021 SmartBear Software Inc.")
   that must ship with the redistributed files. Files usually needed: `swagger-ui.css`, `swagger-ui-bundle.js`,
-  `swagger-ui-standalone-preset.js`. **OPEN:** exact `swagger-ui-dist` version and file list to be pinned in Stage 3.
+  `swagger-ui-standalone-preset.js`. **Pinned in Stage 3:** `swagger-ui-dist` 5.36.0 (npm tarball, sha512 checked);
+  shipped files `swagger-ui-bundle.js`, `swagger-ui.css`, `favicon-32x32.png` plus `LICENSE`, `NOTICE` and
+  `swagger-ui-bundle.js.LICENSE.txt` in `web/swagger-ui/` (the standalone preset is not needed). See `THIRD_PARTY_LICENSES.md`.
 
 ## 8. Decisions proposed and open questions for the author
 

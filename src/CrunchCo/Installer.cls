@@ -10,6 +10,11 @@ Parameter SCOCUBES = "SupplyShipmentCube,ProductInventoryCube,SalesOrderCube,Sal
 /// Sleigh Board cubes, rebuilt on every run so they follow the current reference date.
 Parameter APPCUBES = "SupplierDeliveries";
 
+/// Web applications: path, dispatch class, description. Password and unauthenticated access are both
+/// enabled so /docs opens in a browser; the API routes still demand an IRIS login (DocsBase.RequireLogin).
+/// The application grants the namespace database role, so a user needs no extra roles.
+Parameter WEBAPPS = "/crunchco/api/v1|CrunchCo.Batch.API|Sleigh Board REST API (F2) with interactive docs at /docs,/crunchco/api/example|CrunchCo.REST.Example|Minimal example: /docs by inheriting CrunchCo.REST.DocsBase";
+
 /// SCO per-file loaders for the own dataset, in dependency order.
 Parameter OWNLOADERS = "LoadLocation,LoadSupplier,LoadProductInventory,LoadPurchaseOrder,LoadPurchaseOrderLine,LoadSupplyShipment,LoadSupplyShipmentLine";
 
@@ -41,6 +46,9 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 		write !, "[CrunchCo] Excluded deliveries logged: ", ##class(CrunchCo.Supplier.Metrics).LogExclusions()
 		$$$ThrowOnError(##class(CrunchCo.Supplier.SCOKpi).Register())
 		write !, "[CrunchCo] SCO Business KPI OnTimeDelivery registered"
+		$$$ThrowOnError(##class(CrunchCo.REST.SwaggerUI).Load(..Root()_"web/swagger-ui/"))
+		write !, "[CrunchCo] Swagger UI ", ##class(CrunchCo.REST.SwaggerUI).#VERSION, " stored"
+		$$$ThrowOnError(..WebApps())
 		set ^CrunchCo.Install("lastRun") = $zdatetime($ztimestamp, 3)
 		write !, "[CrunchCo] Installation complete", !
 	} catch ex {
@@ -125,6 +133,45 @@ ClassMethod BuildCube(cube As %String, attempts As %Integer = 24, waitSeconds As
 		hang waitSeconds
 	}
 	quit sc
+}
+
+/// Create or update the web applications. Idempotent.
+ClassMethod WebApps() As %Status
+{
+	set namespace = $namespace
+	set role = ..DatabaseRole(namespace)
+	new $namespace
+	set $namespace = "%SYS"
+	set sc = $$$OK
+	set apps = $listfromstring(..#WEBAPPS, ",")
+	set ptr = 0
+	while $listnext(apps, ptr, app) {
+		set path = $piece(app, "|"), props("DispatchClass") = $piece(app, "|", 2), props("Description") = $piece(app, "|", 3)
+		set props("NameSpace") = namespace
+		set props("Enabled") = 1
+		set props("AutheEnabled") = 96   // 32 password + 64 unauthenticated
+		set props("MatchRoles") = ":"_role
+		set props("CookiePath") = path_"/"
+		set props("IsNameSpaceDefault") = 0
+		if ##class(Security.Applications).Exists(path) {
+			set sc = ##class(Security.Applications).Modify(path, .props)
+		} else {
+			set sc = ##class(Security.Applications).Create(path, .props)
+		}
+		quit:$$$ISERR(sc)
+		write !, "[CrunchCo] Web application ", path, " ready"
+	}
+	quit sc
+}
+
+/// Role named after the resource of the namespace's default globals database (e.g. %DB_SC).
+ClassMethod DatabaseRole(namespace As %String) As %String [ Private ]
+{
+	set dir = $piece(##class(%SYS.Namespace).GetGlobalDest(namespace), "^", *)
+	new $namespace
+	set $namespace = "%SYS"
+	set db = ##class(SYS.Database).%OpenId(dir)
+	quit $select($isobject(db): db.ResourceName, 1: "%DB_"_namespace)
 }
 
 ClassMethod CheckDir(dir As %String, marker As %String) As %Status [ Private ]

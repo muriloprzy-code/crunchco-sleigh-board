@@ -403,15 +403,24 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 
 **Janela:** 12 a 14/12. **Bônus:** ideia da Comunidade (4). **Pedido:** "Execute somente a Etapa 3."
 
-- [ ] F2.1 a F2.6 (seção 7): regra FEFO, janela de 21 dias, erros padronizados
-- [ ] Classe base `CrunchCo.REST.DocsBase`, `/openapi.json` e `/docs` com Swagger UI local (I1 a I5)
-- [ ] F2 herdando a classe base; segundo dispatch class de exemplo com `/docs` só por herança
-- [ ] `docs/openapi.yaml` gerado ou conferido pela classe base
-- [ ] Exemplos `curl` e a seção "How this differs from what IRIS already provides" no README (I6)
-- [ ] Reconferir no portal o status da ideia DPI-I-767 (I7)
-- [ ] Atualizar a Tabela de Bônus do README (ideia)
+- [x] F2.1 a F2.6 (seção 7): regra FEFO, janela de 21 dias, erros padronizados
+- [x] Classe base `CrunchCo.REST.DocsBase`, `/openapi.json` e `/docs` com Swagger UI local (I1 a I5)
+- [x] F2 herdando a classe base; segundo dispatch class de exemplo com `/docs` só por herança
+- [x] `docs/openapi.yaml` gerado ou conferido pela classe base
+- [x] Exemplos `curl` e a seção "How this differs from what IRIS already provides" no README (I6)
+- [x] Reconferir no portal o status da ideia DPI-I-767 (I7)
+- [x] Atualizar a Tabela de Bônus do README (ideia)
 
 **Critério de saída:** F2.1 a F2.6 passam, `/docs` abre sem internet e o Try it out retorna o próximo lote.
+
+**Notas da Etapa 3 (07/12/2026)**
+
+- Aplicações web `/crunchco/api/v1` (F2) e `/crunchco/api/example` (I4), criadas pelo `Installer`. Login por senha do IRIS (padrão); o acesso não autenticado fica ligado só para a documentação abrir no navegador: `/docs` e `/openapi.json` não têm dados, e as rotas da API respondem 401 com desafio Basic sem login. A aplicação concede o papel do banco do namespace (`%DB_SC`); o F2 usa SQL embutido com variáveis (parametrizado), sem precisar de privilégios SQL.
+- Lote sem validade (`expirationDate` vazio) é tratado como vencido; o dataset não tem nenhum (conferido).
+- O F2 compara validades por dia (Q2/Q8): no empate de dia, a hora não desempata (cenário `PART004`: lote B antes de C).
+- Swagger UI 5.36.0 fixado; arquivos guardados no banco pelo instalador, então `/docs` funciona sem internet e sem a pasta do módulo.
+- `docs/openapi.yaml` é gerado pela classe base (`scripts/export-openapi.sh`) e um teste confere que está atualizado.
+- DPI-I-767 reconferida em 07/12/2026: sem mudança (Oportunidade da Comunidade, 6 votos, sem implementação publicada).
 
 ### Etapa 4: F3 (alerta de umidade)
 
