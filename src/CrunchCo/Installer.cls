@@ -8,12 +8,18 @@ Class CrunchCo.Installer
 Parameter SCOCUBES = "SupplyShipmentCube,ProductInventoryCube,SalesOrderCube,SalesOrderLineCube,SalesShipmentCube";
 
 /// Sleigh Board cubes, rebuilt on every run so they follow the current reference date.
-Parameter APPCUBES = "SupplierDeliveries";
+Parameter APPCUBES = "SupplierDeliveries,SleighInventory,SleighSalesOrders";
 
 /// Web applications: path, dispatch class, description. Password and unauthenticated access are both
 /// enabled so /docs opens in a browser; the API routes still demand an IRIS login (DocsBase.RequireLogin).
 /// The application grants the namespace database role, so a user needs no extra roles.
-Parameter WEBAPPS = "/crunchco/api/v1|CrunchCo.Batch.API|Sleigh Board REST API (F2) with interactive docs at /docs,/crunchco/api/example|CrunchCo.REST.Example|Minimal example: /docs by inheriting CrunchCo.REST.DocsBase";
+/// An entry without a dispatch class is the IRIS BI application of the dashboard (F4): password login only,
+/// IRIS BI enabled, and it also grants the role DASHBOARDROLE (use of %DeepSee_Portal, nothing else) so any
+/// SC user can open the dashboard.
+Parameter WEBAPPS = "/crunchco/api/v1|CrunchCo.Batch.API|Sleigh Board REST API (F2) with interactive docs at /docs,/crunchco/api/example|CrunchCo.REST.Example|Minimal example: /docs by inheriting CrunchCo.REST.DocsBase,/csp/sleighboard||Sleigh Board dashboard (F4) in IRIS BI";
+
+/// Role created by the installer for the dashboard web application: view dashboards only.
+Parameter DASHBOARDROLE = "CrunchCo_Dashboard";
 
 /// SCO per-file loaders for the own dataset, in dependency order.
 Parameter OWNLOADERS = "LoadLocation,LoadSupplier,LoadProductInventory,LoadPurchaseOrder,LoadPurchaseOrderLine,LoadSupplyShipment,LoadSupplyShipmentLine";
@@ -136,10 +142,15 @@ ClassMethod BuildCubes(cubeList As %String) As %Status
 
 /// Build one cube. SCO synchronizes its own cubes in the background after data changes (DSTIME=AUTO),
 /// which can hold the cube lock for a while: wait and retry instead of failing the installation.
+/// The lock error can come back as a status or, for a related cube, as an exception: both are retried.
 ClassMethod BuildCube(cube As %String, attempts As %Integer = 24, waitSeconds As %Integer = 5) As %Status
 {
 	for try = 1:1:attempts {
-		set sc = ##class(%DeepSee.Utils).%BuildCube(cube, 0, 0)
+		try {
+			set sc = ##class(%DeepSee.Utils).%BuildCube(cube, 0, 0)
+		} catch ex {
+			set sc = ex.AsStatus()
+		}
 		quit:$$$ISOK(sc)
 		quit:$system.Status.GetErrorCodes(sc)'[20005
 		write !, "[CrunchCo] Cube ", cube, " is locked by another process, retrying in ", waitSeconds, "s (", try, "/", attempts, ")"
@@ -153,6 +164,8 @@ ClassMethod WebApps() As %Status
 {
 	set namespace = $namespace
 	set role = ..DatabaseRole(namespace)
+	set sc = ..DashboardRole()
+	quit:$$$ISERR(sc) sc
 	new $namespace
 	set $namespace = "%SYS"
 	set sc = $$$OK
@@ -162,8 +175,10 @@ ClassMethod WebApps() As %Status
 		set path = $piece(app, "|"), props("DispatchClass") = $piece(app, "|", 2), props("Description") = $piece(app, "|", 3)
 		set props("NameSpace") = namespace
 		set props("Enabled") = 1
-		set props("AutheEnabled") = 96   // 32 password + 64 unauthenticated
-		set props("MatchRoles") = ":"_role
+		set bi = (props("DispatchClass") = "")
+		set props("AutheEnabled") = $select(bi: 32, 1: 96)   // 32 password + 64 unauthenticated
+		set props("DeepSeeEnabled") = bi
+		set props("MatchRoles") = ":"_role_$select(bi: ":"_..#DASHBOARDROLE, 1: "")
 		set props("CookiePath") = path_"/"
 		set props("IsNameSpaceDefault") = 0
 		if ##class(Security.Applications).Exists(path) {
@@ -175,6 +190,25 @@ ClassMethod WebApps() As %Status
 		write !, "[CrunchCo] Web application ", path, " ready"
 	}
 	quit sc
+}
+
+/// Create the dashboard role: use of the IRIS BI portal and SELECT on the SCO tables (schema SC_Data), which the
+/// F1 supplier metrics and the Pack first KPI read with dynamic SQL. Read only: no other privilege. Idempotent.
+ClassMethod DashboardRole() As %Status
+{
+	set sc = ..CreateDashboardRole()
+	quit:$$$ISERR(sc) sc
+	set rs = ##class(%SQL.Statement).%ExecDirect(, "GRANT SELECT ON SCHEMA SC_Data TO "_..#DASHBOARDROLE)
+	quit:rs.%SQLCODE<0 $$$ERROR($$$SQLError, rs.%SQLCODE, rs.%Message)
+	quit $$$OK
+}
+
+ClassMethod CreateDashboardRole() As %Status [ Private ]
+{
+	new $namespace
+	set $namespace = "%SYS"
+	quit:##class(Security.Roles).Exists(..#DASHBOARDROLE) $$$OK
+	quit ##class(Security.Roles).Create(..#DASHBOARDROLE, "Sleigh Board: view the IRIS BI dashboard", "%DeepSee_Portal:U")
 }
 
 /// Role named after the resource of the namespace's default globals database (e.g. %DB_SC).

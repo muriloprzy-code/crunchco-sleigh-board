@@ -97,6 +97,10 @@ Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/
 | Q13 (Etapa 4) | F3: o alerta abre quando a umidade atual OU a máxima prevista nas próximas 48 h atinge o limite; fecha quando as duas voltam ao normal |
 | Q14 (Etapa 4) | F3.3: abre com umidade >= limite (70%); fecha com as duas < limite - 5 (65%) |
 | Q15 (Etapa 4) | F3.6: produtos sensíveis padrão = todos os biscoitos e as bengalas: `PART001`, `PART003`, `PART004`, `PART005`, `PART006` (configurável em `SensitiveProducts`) |
+| Q16 (Etapa 5) | F4.3: pedido incompleto (`Open`, `PartialShip`) com data prometida já passada é atrasado, mesmo que uma parte tenha saído no prazo |
+| Q17 (Etapa 5) | F4.3: pedido incompleto com data prometida hoje ou depois fica fora do total e aparece à parte como pendente |
+| Q18 (Etapa 5) | F4.1/F4.2: faixas com o limite do F2 (exatamente 21 dias = "21 to 45 days"); o estoque vencido entra no total do `NearExpiryStockPct` e aparece à parte |
+| Q19 (Etapa 5) | F4.7: limites de cor: pedidos em dia OK >= 95%, ATENÇÃO >= 85%; estoque perto do vencimento OK <= 20%, ATENÇÃO <= 35% (configuráveis) |
 
 **Nomes reais (substituem as suposições deste spec)**
 
@@ -451,14 +455,24 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 
 **Janela:** 16 a 18/12. **Pedido:** "Execute somente a Etapa 5."
 
-- [ ] Cubo de estoque e KPIs `NearExpiryStockPct` e `SalesOrdersOnTimePct` (com `LateSalesOrders` e `OnTimeSalesOrders`)
-- [ ] Dashboard único com os 8 widgets na ordem da seção 9, publicado automaticamente na instalação
-- [ ] Paleta e nomes temáticos (identidade visual da seção 9), com estado sempre em texto além da cor
-- [ ] F4.1 a F4.9 com testes e SQL de referência
-- [ ] Registrar no README as limitações de personalização do IRIS BI, se houver
+- [x] Cubo de estoque e KPIs `NearExpiryStockPct` e `SalesOrdersOnTimePct` (com `LateSalesOrders` e `OnTimeSalesOrders`)
+- [x] Dashboard único com os 8 widgets na ordem da seção 9, publicado automaticamente na instalação
+- [x] Paleta e nomes temáticos (identidade visual da seção 9), com estado sempre em texto além da cor
+- [x] F4.1 a F4.9 com testes e SQL de referência
+- [x] Registrar no README as limitações de personalização do IRIS BI, se houver
 - [ ] **Opcional, só se tudo acima estiver pronto:** modo escuro (F4.10)
 
 **Critério de saída:** F4.1 a F4.9 passam e o painel abre após `docker compose up`, sem passos manuais.
+
+**Notas da Etapa 5 (07/12/2026)**
+
+- Cubos próprios: `SleighInventory` (um fato por lote, faixa de validade calculada com a data de referência) e `SleighSalesOrders` (um fato por pedido, classificado por `CrunchCo.Dashboard.SalesOrders`). Receita usa o `SalesOrderLineCube` do SCO.
+- Dados do concurso: estoque perto do vencimento 61.189 de 122.783 unidades (49,8%, CRÍTICO); pedidos em dia 2.006 de 3.172 (63,2%, CRÍTICO), 1.166 atrasados, 427 pendentes (16 deles vencem no próprio dia 11/12).
+- "Pack first" lista, para os 5 produtos com vencimento mais próximo, o lote que a regra do F2 manda embalar.
+- Dashboard em código (`CrunchCo.Dashboard.SleighBoard`, `%DeepSee.UserLibrary.Container`), importado ao compilar. Web app próprio `/csp/sleighboard` com IRIS BI ligado (o `/csp/sc` do SCO tem IRIS BI desligado), só login por senha.
+- Os widgets rodam como o usuário logado; as métricas do F1 usam SQL dinâmico. O instalador cria o papel `CrunchCo_Dashboard` (uso do portal do IRIS BI e `SELECT` no esquema `SC_Data`), concedido pelo web app. Só leitura.
+- Limitações do IRIS BI: a lâmpada do scorecard só tem duas cores, então ATENÇÃO aparece como vermelho claro (sem âmbar) e o estado sempre vem escrito; as cores das barras seguem o tema do IRIS BI; o cabeçalho mostra o nome da empresa, por isso o texto é "Sleigh Board | Holiday supply chain command center"; formatos numéricos do scorecard seguem o idioma do navegador, então os KPIs já arredondam os valores.
+- Modo escuro (F4.10) não entregue nesta etapa.
 
 ### Etapa 6: Polimento, publicação e congelamento do código
 

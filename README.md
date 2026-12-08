@@ -12,9 +12,12 @@ humidity threatens the stock. It runs on the SCO Community Edition image with th
 docker compose up -d --build
 ```
 
+Then open the dashboard (log in with an IRIS user of the `SC` namespace):
+<http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard>
+
 > Status: work in progress. Done: skeleton, Docker, IPM, installer, own dataset, the supplier on-time KPI (F1),
-> the next-lot API (F2), interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767) and
-> humidity alerts raised as SCO issues (F3).
+> the next-lot API (F2), interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767),
+> humidity alerts raised as SCO issues (F3) and the Sleigh Board dashboard (F4).
 
 ## Sam's problem and the solution
 
@@ -23,7 +26,7 @@ docker compose up -d --build
 | Suppliers deliver late | Supplier on-time delivery KPI | Done (see below) |
 | Stock expires before it is packed | Next-expiring lot API (FEFO) | Done (see below) |
 | Humidity softens cookies and candy canes | Humidity alerts raised as SCO issues | Done (see below) |
-| No single view of the warehouse | Sleigh Board dashboard | Planned |
+| No single view of the warehouse | Sleigh Board dashboard | Done (see below) |
 
 ## Prerequisites
 
@@ -90,6 +93,17 @@ All settings live in `CrunchCo.Config` and can be changed at runtime, without re
 | `HumidityPollSeconds` | `3600` | Humidity polling interval (applies without a restart) |
 | `DefaultLatitude` / `DefaultLongitude` | `40.26407` / `-76.79541` | Coordinates used when the SCO location has none (the contest warehouse, Harrisburg, PA) |
 | `SensitiveProducts` | `PART001,PART003,PART004,PART005,PART006` | Humidity-sensitive products listed in alerts: the cookies and the candy canes |
+| `SalesOnTimeTarget` | `95` | Sales orders on time (%): at or above is OK |
+| `SalesOnTimeWarningFloor` | `85` | Sales orders on time (%) at or above which the status is WARNING; below it, CRITICAL |
+| `NearExpiryWarningPct` | `20` | Near-expiry stock (%) above which the status is WARNING; up to it, OK |
+| `NearExpiryCriticalPct` | `35` | Near-expiry stock (%) above which the status is CRITICAL |
+
+The cubes are built for the reference date and the expiry window. After changing `ReferenceDate` or
+`ExpiryWindowDays`, rebuild them (or run the installer again):
+
+```objectscript
+do ##class(CrunchCo.Installer).BuildCubes(##class(CrunchCo.Installer).#APPCUBES)
+```
 
 ```objectscript
 do ##class(CrunchCo.Config).Set("HumidityThreshold", 75)
@@ -234,6 +248,75 @@ do ##class(CrunchCo.Config).Set("HumiditySourceMode", "live")
 The dataset is from 2026 and the reference date is fixed, so offline mode is the main demo path; live mode shows
 today's real humidity.
 
+## Sleigh Board dashboard (F4)
+
+**Sam's question:** on Monday morning, what needs me first?
+
+One IRIS BI dashboard, `Sleigh Board/Sleigh Board.dashboard`, published by the installer (it lives in code, in
+[`CrunchCo.Dashboard.SleighBoard`](src/CrunchCo/Dashboard/SleighBoard.cls), and is imported when the class compiles).
+Open it at:
+
+<http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard>
+
+Log in with any IRIS user of the `SC` namespace. The web application `/csp/sleighboard` grants the role
+`CrunchCo_Dashboard`, created by the installer: use of the IRIS BI portal and `SELECT` on the SCO tables, nothing more.
+
+Eight widgets, most urgent first; each title says the theme and what it shows:
+
+| # | Widget | Shows | Source |
+| --- | --- | --- | --- |
+| 1 | Frost Watch | Humidity now, forecast peak in the next 48 h, alert threshold, data fresh or stale, open SCO issue | KPI `WarehouseHumidity` (F3) |
+| 2 | Near-expiry stock | % of units expiring in fewer than 21 days, the units, the stock and the expired units | KPI `NearExpiryStockPct` |
+| 3 | Sales orders on time | % of the sales orders due that shipped complete by the committed day, with on time, due, late and pending counts | KPI `SalesOrdersOnTimePct` |
+| 4 | Supplier on-time rate | Supplier deliveries on time, deliveries, shipments at risk and the target | KPI `OnTimeDelivery` (F1) |
+| 5 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units, lot | KPI `PackFirst`, using the F2 rule |
+| 6 | Naughty or Nice | The five suppliers with the worst on-time rate, with average and P90 delay | KPI `WorstSuppliers` (F1) |
+| 7 | Fresh by Christmas | Units by expiry bucket: Expired, Under 21 days, 21 to 45 days, Over 45 days | Cube `SleighInventory` |
+| 8 | Revenue by product | Sales order value per gift basket (USD) | SCO cube `SalesOrderLineCube` |
+
+**Status.** Every status KPI shows its state as text (OK, WARNING, CRITICAL, NO DATA) next to a lamp: green for OK,
+light red for WARNING, red for CRITICAL. Limits are settings (see [Configuration](#configuration)):
+
+| KPI | OK | WARNING | CRITICAL |
+| --- | --- | --- | --- |
+| Near-expiry stock | up to 20% | up to 35% | above 35% |
+| Sales orders on time | 95% or more | 85% or more | below 85% |
+| Supplier on-time rate | 90% or more | 80% or more | below 80% |
+| Frost Watch | below the threshold, no open alert | alert open or forecast at or above 70% | current humidity at or above 70% |
+
+**Rules.**
+
+- *Cube `SleighInventory`* (F4.1): one fact per SCO lot (`SC_Data.ProductInventory`), with dimensions Product, Lot,
+  Location and ExpiryBucket, and measures Quantity and Lots. Buckets use the reference date and the F2 boundary: a lot
+  with exactly 21 days left is in "21 to 45 days", as F2 ships it.
+- *Near-expiry stock* (F4.2): units in "Under 21 days" divided by all units of the warehouse, expired included (the
+  dataset has no cost, so units are used). Contest data: 61,189 of 122,783 units, **49.8%, CRITICAL**.
+- *Cube `SleighSalesOrders`* and *sales orders on time* (F4.3): an order is due when its `committedShipDate` is on or
+  before the reference date. A complete order (`Closed`, `FullShip`) is on time when its last shipment day (shipment
+  lines with quantity above 0) is on or before the committed day, late otherwise. An incomplete order (`Open`,
+  `PartialShip`) is late once its committed day has passed, even if a part left on time; due today or later, it is
+  *pending* and shown apart. Complete orders with a future committed day (shipped early) are not due yet. Days, not
+  timestamps, are compared. Contest data: **2,006 of 3,172 on time (63.2%, CRITICAL)**, 1,166 late, 427 pending.
+  Measures `OnTimeSalesOrders`, `LateSalesOrders`, `PendingSalesOrders`.
+- *Revenue by product* (F4.4): the eight gift baskets add up to the total sales value, 361,968.39 USD.
+
+```objectscript
+// MDX on the cubes
+set rs = ##class(%DeepSee.ResultSet).%ExecuteDirect("SELECT [Measures].[Quantity] ON 0, [ExpiryBucket].[H1].[Bucket].Members ON 1 FROM [SleighInventory] %FILTER [Location].[H1].[Location].&[LOC-WARE-001]")
+do rs.%Print()
+```
+
+**IRIS BI limitations** (palette and layout):
+
+- The scorecard lamp has two colors only (positive and negative values). There is no amber: WARNING is a lighter red
+  lamp, and the status is always written out.
+- Chart bar colors follow the IRIS BI theme; the widget color list is not applied to KPI charts.
+- The dashboard header shows the company name, not the dashboard title, so the header reads
+  "Sleigh Board | Holiday supply chain command center".
+- Number formats in scorecards follow the browser language; the KPIs round their values (one decimal for
+  percentages) and the scorecard shows them as they are.
+- Dark mode (optional F4.10) is not delivered yet.
+
 ## Interactive API docs for any `%CSP.REST` class (Community Idea)
 
 Idea: [DPI-I-767 "Automatically Expose Interactive API Documentation"](https://ideas.intersystems.com/ideas/DPI-I-767)
@@ -318,12 +401,14 @@ taken before coding. Main points so far:
 
 - The app runs in SCO's `SC` namespace, next to the SCO data model, cubes, KPIs and issues.
 - SCO master data is read only. The only writes are the one-time load of the contest and own datasets, the SCO KPI
-  definition, and, later, humidity issues.
+  definition and humidity issues.
 - Every date rule uses the configurable reference date, so results are deterministic.
 - Web applications `/crunchco/api/v1` and `/crunchco/api/example` use IRIS password login. They also allow
   unauthenticated access only so the docs open in a browser; API routes answer 401 without a login. They grant the
   namespace database role, so any IRIS user can call them. F2 uses embedded SQL with host variables (parameterized).
 - A lot with no expiration date would be treated as expired (the dataset has none).
+- The dashboard web application `/csp/sleighboard` accepts password login only and grants the role
+  `CrunchCo_Dashboard` (IRIS BI portal use and `SELECT` on `SC_Data`). Dashboard KPIs run as the logged-in user.
 - Humidity hosts are added to SCO's own production (one production runs per namespace), idempotently, without
   changing SCO's items; the change is saved in the production class so it survives a restart.
 - Humidity issues use `triggerType` `externalEvent`, `impactedObjectType` `Location` and severity 2. SCO does not

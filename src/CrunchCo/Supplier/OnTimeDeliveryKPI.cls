@@ -18,6 +18,7 @@ XData KPI [ XMLNamespace = "http://www.intersystems.com/deepsee/kpi" ]
   <property name="Target" displayName="Target (%)"/>
   <property name="WarningFloor" displayName="Warning floor (%)"/>
   <property name="Status" displayName="Status"/>
+  <property name="Health" displayName="Health"/>
 </kpi>
 }
 
@@ -39,6 +40,7 @@ Method %OnLoadKPI() As %Status
 	set ..%data(1, "Target") = ##class(CrunchCo.Config).Get("OnTimeTarget")
 	set ..%data(1, "WarningFloor") = ##class(CrunchCo.Config).Get("OnTimeWarningFloor")
 	set ..%data(1, "Status") = ##class(CrunchCo.Supplier.Metrics).StatusFor(rate)
+	set ..%data(1, "Health") = ##class(CrunchCo.Dashboard.Status).Health(..%data(1, "Status"))
 	quit $$$OK
 }
 

@@ -32,6 +32,10 @@ Method TestDefaults()
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("DefaultLatitude"), 40.26407, "Fallback latitude defaults to the contest warehouse")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("DefaultLongitude"), -76.79541, "Fallback longitude defaults to the contest warehouse")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("SensitiveProducts"), "PART001,PART003,PART004,PART005,PART006", "Sensitive products default to cookies and candy canes")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("SalesOnTimeTarget"), 95, "Sales on-time target defaults to 95%")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("SalesOnTimeWarningFloor"), 85, "Sales on-time warning floor defaults to 85%")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("NearExpiryWarningPct"), 20, "Near-expiry OK limit defaults to 20%")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("NearExpiryCriticalPct"), 35, "Near-expiry WARNING limit defaults to 35%")
 }
 
 Method TestSensitiveProductsValidation()

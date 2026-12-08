@@ -17,6 +17,7 @@ XData KPI [ XMLNamespace = "http://www.intersystems.com/deepsee/kpi" ]
   <property name="AvgDelayDays" displayName="Average delay (days)" format="#.0"/>
   <property name="P90DelayDays" displayName="P90 delay (days)"/>
   <property name="Status" displayName="Status"/>
+  <property name="Health" displayName="Health"/>
   <property name="Deliveries" displayName="Deliveries"/>
 </kpi>
 }
@@ -33,6 +34,7 @@ Method %OnLoadKPI() As %Status
 		set ..%data(i, "AvgDelayDays") = row.avgDelayDays
 		set ..%data(i, "P90DelayDays") = row.p90DelayDays
 		set ..%data(i, "Status") = row.status
+		set ..%data(i, "Health") = ##class(CrunchCo.Dashboard.Status).Health(row.status)
 		set ..%data(i, "Deliveries") = row.totalDeliveries
 	}
 	quit $$$OK

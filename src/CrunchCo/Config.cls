@@ -44,8 +44,20 @@ Parameter DefaultLongitude = -76.79541;
 /// Default: every cookie product and the candy canes (decision Q15).
 Parameter SensitiveProducts = "PART001,PART003,PART004,PART005,PART006";
 
+/// Sales orders on-time target (%), F4.3. At or above: OK.
+Parameter SalesOnTimeTarget = 95;
+
+/// Sales orders on-time rate (%) at or above which the status is WARNING (below the target). Below it: CRITICAL.
+Parameter SalesOnTimeWarningFloor = 85;
+
+/// Near-expiry stock (%) up to which the status is OK, F4.2 (lower is better).
+Parameter NearExpiryWarningPct = 20;
+
+/// Near-expiry stock (%) up to which the status is WARNING; above it: CRITICAL.
+Parameter NearExpiryCriticalPct = 35;
+
 /// Every known setting, in display order.
-Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds,DefaultLatitude,DefaultLongitude,SensitiveProducts";
+Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds,DefaultLatitude,DefaultLongitude,SensitiveProducts,SalesOnTimeTarget,SalesOnTimeWarningFloor,NearExpiryWarningPct,NearExpiryCriticalPct";
 
 /// Current value of a setting: the stored value, or its default.
 ClassMethod Get(key As %String) As %String
@@ -148,6 +160,10 @@ ClassMethod Validate(key As %String, ByRef value As %String) As %Status [ Privat
 	set range("OnTimeWarningFloor") = "0^100"
 	set range("HumidityPollSeconds") = "60^86400"
 	set range("DefaultLatitude") = "-90^90"
+	set range("SalesOnTimeTarget") = "0^100"
+	set range("SalesOnTimeWarningFloor") = "0^100"
+	set range("NearExpiryWarningPct") = "0^100"
+	set range("NearExpiryCriticalPct") = "0^100"
 	set range("DefaultLongitude") = "-180^180"
 	quit:'$isvalidnum(value) ..Error("CONFIG_INVALID_NUMBER", key_" must be a number, got '"_value_"'")
 	set value = +value
