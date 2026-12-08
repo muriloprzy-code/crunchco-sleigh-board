@@ -159,7 +159,12 @@ Method TestThirdPartyLicensesShipped()
 
 Method TestOpenAPIYamlIsCurrent()
 {
-	set root = ##class(%File).NormalizeDirectory($get(^CrunchCo.Install("root"), "/home/irisowner/app/"))
+	set root = ##class(%File).NormalizeDirectory($get(^CrunchCo.Install("source"), "/home/irisowner/app/"))
+	// A repository check: an IPM package carries no docs/ folder, so there is nothing to compare
+	if '##class(%File).Exists(root_"docs/openapi.yaml") {
+		do $$$LogMessage("Skipped: no docs/openapi.yaml in "_root_" (installed from a package, not a repository)")
+		quit
+	}
 	set stream = ##class(%Stream.FileCharacter).%New()
 	set stream.TranslateTable = "UTF8"
 	do stream.LinkToFile(root_"docs/openapi.yaml")

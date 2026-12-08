@@ -249,9 +249,12 @@ ClassMethod Root() As %String [ Private ]
 }
 
 /// Called by IPM with the module root, so the default folders also work outside Docker.
-ClassMethod RunFromModule(root As %String) As %Status
+/// Called by IPM on activation. root: folder with the installed data/ and web/ files (copied by the module's
+/// FileCopy resources); source: the module source folder (for repository checks in the tests).
+ClassMethod RunFromModule(root As %String, source As %String = "") As %Status
 {
 	set ^CrunchCo.Install("root") = ##class(%File).NormalizeDirectory(root)
+	set:source'="" ^CrunchCo.Install("source") = ##class(%File).NormalizeDirectory(source)
 	quit ..Run()
 }
 

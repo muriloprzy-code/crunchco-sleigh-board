@@ -3,7 +3,7 @@
   <Document name="crunchco-sleigh-board.ZPM">
     <Module>
       <Name>crunchco-sleigh-board</Name>
-      <Version>0.1.0</Version>
+      <Version>1.0.0</Version>
       <Description>Sleigh Board: holiday supply chain command center for InterSystems Supply Chain Orchestrator (supplier on-time KPI, next-expiring lot API, humidity alerts, warehouse dashboard).</Description>
       <Keywords>supply chain,SCO,IRIS BI,KPI,REST,interoperability</Keywords>
       <Author>
@@ -13,8 +13,13 @@
       <SourcesRoot>src</SourcesRoot>
       <SystemRequirements Interoperability="enabled"/>
       <Resource Name="CrunchCo.PKG"/>
+      <!-- Data files and the vendored Swagger UI travel with the package and are copied before the installer runs -->
+      <FileCopy Name="data/" Target="${mgrdir}crunchco-sleigh-board/data/"/>
+      <FileCopy Name="web/" Target="${mgrdir}crunchco-sleigh-board/web/"/>
+      <FileCopy Name="THIRD_PARTY_LICENSES.md" Target="${mgrdir}crunchco-sleigh-board/THIRD_PARTY_LICENSES.md"/>
       <UnitTest Name="/tests" Package="CrunchCo.Test" Phase="test"/>
       <Invoke Class="CrunchCo.Installer" Method="RunFromModule" Phase="Activate" When="After" CheckStatus="true">
+        <Arg>${mgrdir}crunchco-sleigh-board/</Arg>
         <Arg>${root}</Arg>
       </Invoke>
     </Module>

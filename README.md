@@ -12,12 +12,17 @@ humidity threatens the stock. It runs on the SCO Community Edition image with th
 docker compose up -d --build
 ```
 
-Then open the dashboard (log in with an IRIS user of the `SC` namespace):
-<http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard>
+When the container is up (log in with the default credentials of the SCO Community Edition image):
 
-> Status: work in progress. Done: skeleton, Docker, IPM, installer, own dataset, the supplier on-time KPI (F1),
-> the next-lot API (F2), interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767),
-> humidity alerts raised as SCO issues (F3) and the Sleigh Board dashboard (F4).
+| What | Where |
+| --- | --- |
+| Sleigh Board dashboard | <http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard> |
+| Next-lot API, interactive docs | <http://localhost:52773/crunchco/api/v1/docs> |
+| Humidity alert (SCO issue) | SCO Issue Management, or the Frost Watch widget on the dashboard |
+| Management Portal (`SC` namespace) | <http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC> |
+
+Inside: a supplier on-time KPI (F1), a next-lot API (F2), humidity alerts raised as SCO issues (F3), the
+Sleigh Board dashboard (F4), and interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767).
 
 ## Sam's problem and the solution
 
@@ -60,22 +65,34 @@ SB_WEB_PORT=52790 SB_SUPERSERVER_PORT=1990 docker compose up -d --build
 
 ### IPM (into an existing SCO instance)
 
-In the `SC` namespace of an SCO instance with IPM installed:
+In the `SC` namespace of an SCO instance with [IPM](https://github.com/intersystems/ipm) installed, from the
+community registry:
+
+```objectscript
+zpm "install crunchco-sleigh-board"
+```
+
+or from a local copy of this repository:
 
 ```objectscript
 zpm "load /path/to/crunchco-sleigh-board"
 ```
 
-The installer runs on activation. It keeps any configuration you changed, loads the bundled contest
-dataset only if the SCO tables are empty, and loads the own dataset only once.
+The package carries the classes, the datasets (`data/`) and Swagger UI (`web/`); IPM copies the files to
+`<install dir>/mgr/crunchco-sleigh-board/` before the installer runs. The installer keeps any configuration you
+changed, loads the bundled contest dataset only if the SCO tables are empty, loads the own dataset only once, builds
+the cubes, creates the web applications and the dashboard role, and adds the humidity hosts to SCO's production.
 
 Check that it worked:
 
 ```objectscript
 write ##class(CrunchCo.Installer).IsDatasetLoaded()      // 1
 write ##class(CrunchCo.Installer).IsOwnDatasetLoaded()   // 1
-write ##class(CrunchCo.Config).Get("ReferenceDate")   // 2026-12-11
+write ##class(CrunchCo.Config).Get("ReferenceDate")      // 2026-12-11
+write ##class(CrunchCo.Humidity.Monitor).State().status  // CRITICAL (offline demo alert)
 ```
+
+Then open the dashboard and the API docs at the URLs in the [TL;DR](#tldr), on your instance's web port.
 
 ## Configuration
 
@@ -372,6 +389,21 @@ http://localhost:52773/crunchco/api/example/docs. The class gets:
 Swagger UI is Apache-2.0 licensed: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) and the `LICENSE` and
 `NOTICE` files kept with it in [web/swagger-ui/](web/swagger-ui/).
 
+## Demo: Sam's Monday morning
+
+1. **Frost Watch** is red: humidity is 74% and the forecast peaks at 83% this afternoon. The SCO issue
+   *"Humidity 74% at LOC-WARE-001 (threshold 70%), forecast peak 83%; 5 sensitive products in stock"* is already open
+   in Issue Management, listing the cookies and candy canes in stock. Sam moves them to the dry room.
+2. **Near-expiry stock** is CRITICAL: half the stock (49.8%) expires within 21 days. **Fresh by Christmas** shows
+   where: 61,189 units under 21 days, 5,091 already expired.
+3. **Pack first** says which lot to ship next for the products closest to expiry; the same answer comes from the API
+   (`GET /crunchco/api/v1/items/{itemId}/next-batch`) for the packing station.
+4. **Sales orders on time** (63.2%) and **Supplier on-time rate** (82.8%, WARNING) show the service level;
+   **Naughty or Nice** names the suppliers to call first: Prairie Crunch Snacks and Golden Oven Bakery.
+5. **Revenue by product** shows which gift baskets matter most this season.
+
+Video: *to be added*.
+
 ## Own dataset
 
 [data/own_dataset](data/own_dataset/README.md) adds a test warehouse (`LOC-TEST-001`) with five suppliers and ten lots
@@ -422,7 +454,7 @@ taken before coding. Main points so far:
 | Business Intelligence visualization |  |  |
 | Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
 | Docker container usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data; `./scripts/test.sh` tests it | + |
-| IPM package deployment | [module.xml](module.xml); installed with IPM in the Docker build (publishing to the registry comes in Stage 6) |  |
+| IPM package deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
 | Online demo |  |  |
 | Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
 | Find a bug in Supply Chain Orchestrator |  |  |
