@@ -463,9 +463,12 @@ taken before coding. Main points so far:
 | Second article on Developer Community |  |  |
 | Video |  |  |
 
-## Author
+## Authors
 
-Murilo Przybyloviecz. Developer Community profile: *to be added*.
+| Author | Developer Community profile |
+| --- | --- |
+| Murilo Przybyloviecz | [Murilo.Przyby](https://community.intersystems.com/user/murilo-przyby) |
+| Andre Larsen Barbosa | [Andre.LarsenBarbosa](https://community.intersystems.com/user/andre-larsenbarbosa) |
 
 ## License
 
