@@ -9,4 +9,15 @@ services:
     ports:
       - "${SB_WEB_PORT:-52773}:52773"
       - "${SB_SUPERSERVER_PORT:-1972}:1972"
+    depends_on:
+      - weather-mock
+    restart: unless-stopped
+
+  # Humidity source for F3: an Open-Meteo stand-in outside IRIS (static JSON, no code, no internet, no API key).
+  # Sleigh Board polls it at http://weather-mock/v1/forecast. Switch to the real Open-Meteo with
+  # do ##class(CrunchCo.Config).Set("HumiditySourceMode", "live")
+  weather-mock:
+    build:
+      context: docker/weather-mock
+    image: crunchco-sleigh-board-weather-mock:latest
     restart: unless-stopped

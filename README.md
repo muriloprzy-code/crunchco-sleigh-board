@@ -13,7 +13,8 @@ the stock. It runs on the SCO Community Edition image with the contest dataset p
 docker compose up -d --build
 ```
 
-When the container is up (log in with the default credentials of the SCO Community Edition image):
+When the containers are up (log in with the default credentials of the SCO Community Edition image; IRIS asks you
+to choose a new password at the first login, see [First login](#first-login)):
 
 | What | Where |
 | --- | --- |
@@ -41,10 +42,23 @@ and interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767).
 
 ## Prerequisites
 
-- Docker Desktop (or Docker Engine with Compose v2).
-- Internet access during the image build only (base image and the pinned IPM release). The running app needs no
-  internet: humidity runs from a bundled fixture unless you switch to live mode.
+- Docker Desktop (Windows, macOS) or Docker Engine with Compose v2 (Linux).
+- Internet access during the image build only: the SCO image (`containers.intersystems.com`), `nginx:1.27-alpine`
+  for the weather stand-in (Docker Hub) and the pinned IPM release (GitHub). The running app needs no internet.
 - Free ports 52773 (web) and 1972 (superserver), or other ports set with `SB_WEB_PORT` / `SB_SUPERSERVER_PORT`.
+
+**Platforms.** Built and tested on Windows 11 with Docker Desktop (shell commands in Git Bash or PowerShell). On Linux
+and macOS the same commands work. No `sudo` is needed if your user can run `docker` (on Linux, membership of the
+`docker` group); otherwise prefix the `docker compose` commands with `sudo`. The stack uses no bind mounts or volumes:
+the app and the data are inside the image, so there is no host folder to create or `chown` before the first start.
+`./scripts/test.sh` is a Bash script (Git Bash on Windows).
+
+### First login
+
+The SCO Community Edition image ships its predefined users (`SuperUser`, `_SYSTEM`, `Admin`) with the password marked
+"change at next login". Log in once with the image's documented default credentials, choose a new password when
+IRIS asks, and use it from then on, in the Management Portal, the dashboard and the API. Sleigh Board does not change
+these accounts.
 
 ## Installation
 
@@ -57,7 +71,7 @@ docker compose up -d --build
 ```
 
 The build installs IPM, loads the module with IPM, loads the contest dataset and the own dataset into the `SC` namespace,
-builds the cubes and registers the SCO Business KPI.
+builds the cubes and registers the SCO Business KPIs.
 When it finishes, the Management Portal is at
 http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC.
 Log in with the default credentials of the SCO Community Edition image.
@@ -112,7 +126,8 @@ All settings live in `CrunchCo.Config` and can be changed at runtime, without re
 | `OnTimeTarget` | `90` | Supplier on-time target (%): at or above is OK |
 | `OnTimeWarningFloor` | `80` | Supplier on-time rate (%) at or above which the status is WARNING; below it, CRITICAL |
 | `WarehouseLocationId` | `LOC-WARE-001` | The warehouse shown. The own test dataset lives in `LOC-TEST-001` |
-| `HumiditySourceMode` | `offline` | `offline` (bundled readings) or `live` (Open-Meteo) |
+| `HumiditySourceMode` | `offline` (`mock` in Docker) | `mock` (the `weather-mock` container), `live` (Open-Meteo) or `offline` (readings bundled in the database) |
+| `HumidityMockUrl` | `http://weather-mock` | Base URL of the Open-Meteo stand-in used in `mock` mode |
 | `HumidityPollSeconds` | `3600` | Humidity polling interval (applies without a restart) |
 | `DefaultLatitude` / `DefaultLongitude` | `40.26407` / `-76.79541` | Coordinates used when the SCO location has none (the contest warehouse, Harrisburg, PA) |
 | `SensitiveProducts` | `PART001,PART003,PART004,PART005,PART006` | Humidity-sensitive products listed in alerts: the cookies and the candy canes |
@@ -236,7 +251,7 @@ warehouse humidity every `HumidityPollSeconds`:
 | --- | --- | --- |
 | `CrunchCo Humidity Poll` | `CrunchCo.Humidity.PollService` | Business service: starts a poll for the configured warehouse |
 | `CrunchCo Humidity Alert` | `CrunchCo.Humidity.AlertProcess` | Business process: gets readings, stores them, opens or closes the SCO issue |
-| `CrunchCo Open-Meteo` | `CrunchCo.Humidity.WeatherOperation` | Business operation: bundled fixture (offline) or Open-Meteo `relative_humidity_2m`, current and next 48 h (live) |
+| `CrunchCo Open-Meteo` | `CrunchCo.Humidity.WeatherOperation` | Business operation: HTTP to the weather source (the `weather-mock` container or Open-Meteo), `relative_humidity_2m`, current and next 48 h |
 
 Rules (`CrunchCo.Humidity.Monitor`):
 
@@ -249,15 +264,24 @@ Rules (`CrunchCo.Humidity.Monitor`):
   and lists the humidity-sensitive products in stock (`issueData`, JSON: id, name, quantity). Episodes are kept in
   `CrunchCo_Humidity.Episode`.
 - Coordinates come from the SCO location (`coordinates`); without them, from `DefaultLatitude` / `DefaultLongitude`.
-- If Open-Meteo fails, the poll is logged as a warning, the last reading is kept and the data is marked *STALE*; the
+- If the weather source fails, the poll is logged as a warning, the last reading is kept and the data is marked *STALE*; the
   production keeps running.
 - KPI `WarehouseHumidity`: current value, forecast peak, threshold, status (OK, WARNING, CRITICAL), alert open, reading
   time, data FRESH or STALE, SCO issue id.
 
-**Offline mode (default).** `data/humidity_fixture.csv` holds hourly readings around the reference date: 74% observed
-on 2026-12-11 at 08:00 and a forecast peak of 83% at 16:00. The installer runs the first poll, so right after
-`docker compose up` there is an open issue: *"Humidity 74% at LOC-WARE-001 (threshold 70%), forecast peak 83%;
-5 sensitive products in stock"*. See it in SCO's Issue Management, or:
+**Weather source.** The data comes from outside IRIS, over HTTP, in Open-Meteo's format. Three modes
+(`HumiditySourceMode`):
+
+| Mode | Source | Used by |
+| --- | --- | --- |
+| `mock` | The `weather-mock` container of `docker-compose.yml`: an Open-Meteo stand-in (nginx serving a recorded response, no code) at `HumidityMockUrl` (`http://weather-mock`) | Docker (default there) |
+| `live` | Open-Meteo on the internet, HTTPS, TLS configuration `CrunchCo Open-Meteo` | Anyone with internet access |
+| `offline` | The same readings, bundled in the database from `data/humidity_fixture.csv` | IPM installs without a weather service; the tests |
+
+The recorded readings sit around the reference date: 74% observed on 2026-12-11 at 08:00 and a forecast peak of 83%
+at 16:00. In Docker the production polls `weather-mock` about a minute after the containers start, so there is an
+open issue: *"Humidity 74% at LOC-WARE-001 (threshold 70%), forecast peak 83%; 5 sensitive products in stock"*.
+See it in SCO's Issue Management, or:
 
 ```objectscript
 write ##class(CrunchCo.Humidity.Monitor).State().%ToJSON()
@@ -270,8 +294,8 @@ poll uses real data for the warehouse coordinates:
 do ##class(CrunchCo.Config).Set("HumiditySourceMode", "live")
 ```
 
-The dataset is from 2026 and the reference date is fixed, so offline mode is the main demo path; live mode shows
-today's real humidity.
+The dataset is from 2026 and the reference date is fixed, so the recorded readings are the main demo path; live mode
+shows today's real humidity.
 
 ## Sleigh Board dashboard (F4)
 
@@ -302,6 +326,16 @@ Twelve widgets on one screen, most urgent first; each title says the theme and w
 | 10 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units, lot | KPI `PackFirst`, using the F2 rule |
 | 11 | Fresh by Christmas | Units by expiry bucket: Expired, Under 21 days, 21 to 45 days, Over 45 days | Cube `SleighInventory` |
 | 12 | Revenue by product | Sales order value per gift basket (USD) | SCO cube `SalesOrderLineCube` |
+
+**SCO Business KPIs.** Besides `OnTimeDelivery` (F1), the installer registers three dashboard measures in SCO's own
+KPI engine ([`CrunchCo.Dashboard.SCOKpis`](src/CrunchCo/Dashboard/SCOKpis.cls)), so they are also available from
+SCO's KPI API (`GET /api/SC/scbi/v1/kpi/values/{name}`):
+
+| SCO KPI | Value (contest data) | Cube |
+| --- | --- | --- |
+| `NearExpiryStock` | % of the warehouse units expiring within 21 days: 61,189 of 122,783 (50%) | `SleighInventory` |
+| `LateSalesOrders` | Late sales orders: 1,166 | `SleighSalesOrders` |
+| `HumidityAlertsOpen` | Open humidity alerts of the warehouse: 1 | `HumidityAlerts` (alert episodes) |
 
 **Status.** Every status KPI shows its state as text (OK, WARNING, CRITICAL, NO DATA) next to a lamp: green for OK,
 light red for WARNING, red for CRITICAL. Limits are settings (see [Configuration](#configuration)):
@@ -480,7 +514,7 @@ taken before coding. Main points so far:
 
 - The app runs in SCO's `SC` namespace, next to the SCO data model, cubes, KPIs and issues.
 - SCO master data is read only. The only writes are the one-time load of the contest and own datasets (including
-  the basket recipes, `BOM.csv`, which SCO's `LoadData` skips), the SCO KPI definition and humidity issues.
+  the basket recipes, `BOM.csv`, which SCO's `LoadData` skips), the SCO KPI definitions and humidity issues.
 - Every date rule uses the configurable reference date, so results are deterministic.
 - Web applications `/crunchco/api/v1` and `/crunchco/api/example` use IRIS password login. They also allow
   unauthenticated access only so the docs open in a browser; API routes answer 401 without a login. They grant the
@@ -500,7 +534,7 @@ taken before coding. Main points so far:
 | Build Your Own Dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
 | Business Intelligence Visualization |  |  |
 | Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
-| Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data; `./scripts/test.sh` tests it | + |
+| Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data, plus a `weather-mock` container that stands in for Open-Meteo as the external humidity source; `./scripts/test.sh` tests it | + |
 | IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
 | Online Demo |  |  |
 | Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 and F5 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. It lets the warehouse team try the next-lot API that tells Sam which lot to pack, from a browser, with no extra tools. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |

@@ -8,7 +8,7 @@ Property Latitude As %Numeric(SCALE = 6);
 
 Property Longitude As %Numeric(SCALE = 6);
 
-/// offline (bundled fixture) or live (Open-Meteo).
-Property Mode As %String(VALUELIST = ",offline,live");
+/// offline (bundled fixture), live (Open-Meteo) or mock (the weather-mock container).
+Property Mode As %String(VALUELIST = ",offline,live,mock");
 
 }

@@ -531,6 +531,14 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 - Números na referência 2026-12-11: 181 pedidos no horizonte (274 cestas): 130 prontos, 51 esperando remessas atrasadas de Candy Canes (só 70 unidades elegíveis em estoque), 0 em risco. Seis fornecedores com 48 remessas de ETA vencida (até 7 dias). 35 lotes que o plano de demanda não consome a tempo (ex.: 2.774 Milk Chocolate Truffles com último dia de envio hoje). Quatro peças abaixo do mínimo do SCO, todas cobertas pelo que está a caminho.
 - Nova configuração: `ShortageHorizonDays` (7) e `MondayActionLimit` (7).
 
+**Ajustes pós-anúncio (08/12/2026), versão 1.1.0.** Revisão do anúncio do concurso e das respostas da organização nos comentários:
+
+- Fonte de umidade externa ao IRIS (Irène: "it should be an external data source to IRIS. If you want to create a container that spoofs it, that's fine"): novo container `weather-mock` no `docker-compose.yml` (nginx com uma resposta gravada no formato da Open-Meteo, sem código) e modo `mock` (padrão no Docker, `HumidityMockUrl`). O modo `offline` continua para instalações IPM sem serviço de clima e para os testes; `live` continua para a Open-Meteo real.
+- Business KPIs do SCO (tarefas 3 e 4): além de `OnTimeDelivery`, o instalador registra `NearExpiryStock`, `LateSalesOrders` e `HumidityAlertsOpen` (novo cubo `HumidityAlerts` sobre os episódios de alerta).
+- README: plataformas (Windows, Linux, macOS; sem sudo se o usuário roda `docker`; sem bind mounts) e a troca de senha exigida no primeiro login pelos usuários padrão da imagem.
+- Versão 1.1.0 com tag no git, para identificar a versão julgada no congelamento do código.
+- Em aberto, decisão do autor: o pedido da organização para baixar o dataset dos artefatos oficiais em vez de guardá-lo no repositório.
+
 ### Etapa 7: Sem código (votação)
 
 **Janela:** 21 a 27/12. Não há mudança de código; só itens que não exigem alteração do aplicativo. Esta etapa é do autor, com o Claude Code apenas para rascunhos.

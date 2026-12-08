@@ -24,7 +24,7 @@ Parameter STATUSGLOBAL = "^CrunchCo.Humidity";
 ClassMethod Poll(location As %String = {##class(CrunchCo.Config).Warehouse()}) As %DynamicObject
 {
 	if ##class(CrunchCo.Config).Get("HumiditySourceMode") '= "offline" {
-		quit ..Process(location, $$$ERROR($$$GeneralError, "HUMIDITY_LIVE_NEEDS_PRODUCTION: live mode polls through the production"), "", "open-meteo")
+		quit ..Process(location, $$$ERROR($$$GeneralError, "HUMIDITY_LIVE_NEEDS_PRODUCTION: "_##class(CrunchCo.Config).Get("HumiditySourceMode")_" mode polls through the production"), "", $case(##class(CrunchCo.Config).Get("HumiditySourceMode"), "mock": "mock", : "open-meteo"))
 	}
 	set sc = ..FixtureReadings(.readings)
 	quit ..Process(location, sc, readings, "fixture")
@@ -60,6 +60,8 @@ ClassMethod Process(location As %String, sc As %Status, readings As %DynamicArra
 		do ..SetStatus(location, 0, ex.DisplayString(), source, action)
 	}
 	lock:locked -^CrunchCo.Humidity("lock", location)
+	// The SCO Business KPI HumidityAlertsOpen reads the alerts cube.
+	do:(action = "opened")||(action = "closed") ##class(CrunchCo.Humidity.AlertsCube).Refresh()
 	set state = ..State(location)
 	do state.%Set("lastAction", action)
 	quit state
@@ -314,6 +316,7 @@ ClassMethod Forget(location As %String)
 	&sql(DELETE FROM CrunchCo_Humidity.HumidityReading WHERE LocationId = :location)
 	&sql(DELETE FROM CrunchCo_Humidity.Episode WHERE LocationId = :location)
 	kill ^CrunchCo.Humidity("poll", location)
+	do ##class(CrunchCo.Humidity.AlertsCube).Refresh()
 }
 
 }

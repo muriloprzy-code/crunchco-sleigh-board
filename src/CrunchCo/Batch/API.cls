@@ -7,7 +7,7 @@ Class CrunchCo.Batch.API Extends CrunchCo.REST.DocsBase
 
 Parameter DOCSTITLE = "Sleigh Board API";
 
-Parameter DOCSVERSION = "1.0.0";
+Parameter DOCSVERSION = "1.1.0";
 
 XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 {

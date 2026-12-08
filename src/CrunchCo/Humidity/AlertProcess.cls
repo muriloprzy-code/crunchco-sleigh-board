@@ -23,7 +23,7 @@ Method OnRequest(request As CrunchCo.Humidity.PollRequest, Output response As En
 	if $$$ISOK(sc) && '$isobject($get(reply)) {
 		set sc = $$$ERROR($$$GeneralError, "HUMIDITY_SOURCE_ERROR: no reply from "_..OperationName_" within "_..TimeoutSeconds_" s")
 	}
-	set readings = "", source = $select(mode = "offline": "fixture", 1: "open-meteo")
+	set readings = "", source = $case(mode, "offline": "fixture", "mock": "mock", : "open-meteo")
 	if $$$ISOK(sc) {
 		set source = reply.Source
 		try {

@@ -41,6 +41,25 @@ ClassMethod Parse(body As %DynamicObject, Output readings As %DynamicArray) As %
 	quit $$$OK
 }
 
+/// GET path from the Open-Meteo stand-in at HumidityMockUrl (mock mode). Same request and response as
+/// Open-Meteo, over plain HTTP. http: the %Net.HttpResponse.
+ClassMethod GetMock(path As %String, Output http As %Net.HttpResponse) As %Status
+{
+	set http = ""
+	set url = ##class(CrunchCo.Config).Get("HumidityMockUrl")
+	do ##class(%Net.URLParser).Decompose(url, .parts)
+	set request = ##class(%Net.HttpRequest).%New()
+	set request.Server = $get(parts("host"))
+	set:$get(parts("port"))'="" request.Port = parts("port")
+	set:$get(parts("scheme"))="https" request.Https = 1, request.SSLConfiguration = ##class(CrunchCo.Humidity.Production).#SSLCONFIG
+	set request.Timeout = 10
+	set sc = request.Get($get(parts("path"))_path)
+	quit:$$$ISERR(sc) sc
+	set http = request.HttpResponse
+	quit:http.StatusCode'=200 $$$ERROR($$$GeneralError, "HTTP "_http.StatusCode_" from "_url)
+	quit $$$OK
+}
+
 /// "2026-12-11T08:15" -> "2026-12-11 08:15:00"; "" when not a valid time.
 ClassMethod Time(iso As %String) As %String
 {

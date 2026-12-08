@@ -285,6 +285,29 @@ Method TestEveryStatusKPIShowsText()
 	}
 }
 
+/// The dashboard measures are also SCO Business KPIs (SCO KPI API), with the same numbers as the dashboard KPIs.
+Method TestSCOBusinessKPIs()
+{
+	for name = "NearExpiryStock", "LateSalesOrders", "HumidityAlertsOpen" {
+		do $$$AssertTrue($isobject(##class(SC.Core.API.KPI.KpiApiImpl).GetKpiDefinitionByName(name)), name_" is registered in SCO")
+	}
+	do ##class(CrunchCo.Humidity.AlertsCube).Refresh()
+	new %request
+	set %request = ##class(%CSP.Request).%New()
+	set near = ..KPI("NearExpiryStockPct", $lb("NearExpiryQuantity", "TotalQuantity"))
+	set value = ##class(SC.Core.API.KPI.KpiApiImpl).GetKpiValue("NearExpiryStock")
+	set details = $select($isobject(value): value.values.%Get(0).details, 1: "")
+	do $$$AssertEquals($select($isobject(details): details.rawValue, 1: ""), $list(near, 1), "SCO NearExpiryStock: units under 21 days")
+	do $$$AssertEquals($select($isobject(details): details.baseValue, 1: ""), $list(near, 2), "SCO NearExpiryStock: all units")
+	set late = ..KPI("SalesOrdersOnTimePct", $lb("LateSalesOrders"))
+	set value = ##class(SC.Core.API.KPI.KpiApiImpl).GetKpiValue("LateSalesOrders")
+	do $$$AssertEquals($select($isobject(value): value.values.%Get(0).value, 1: ""), $list(late, 1), "SCO LateSalesOrders = late orders on the dashboard (1,166)")
+	set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM CrunchCo_Humidity.Episode WHERE LocationId = ? AND ClosedAt IS NULL", ##class(CrunchCo.Config).Warehouse())
+	do rs.%Next()
+	set value = ##class(SC.Core.API.KPI.KpiApiImpl).GetKpiValue("HumidityAlertsOpen")
+	do $$$AssertEquals($select($isobject(value): value.values.%Get(0).value, 1: ""), rs.%GetData(1), "SCO HumidityAlertsOpen = open alert episodes of the warehouse")
+}
+
 Method TestDashboardRoleReadsSCOOnly()
 {
 	// The widgets run as the logged-in user: F1 metrics and Pack first read SCO tables with dynamic SQL.

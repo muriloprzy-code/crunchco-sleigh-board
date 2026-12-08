@@ -202,7 +202,12 @@ Method TestOfflineFixtureIsDeterministic()
 
 Method TestDemoAlertIsOpenForTheWarehouse()
 {
-	// Installed by the installer (offline) for the contest warehouse: the alert is there after docker compose up.
+	// Offline install: the installer's first poll opens it. Docker (mock mode): the production's first poll, about a
+	// minute after the container starts, so wait for it.
+	for i = 1:1:60 {
+		quit:##class(CrunchCo.Humidity.Monitor).State("LOC-WARE-001").alertOpen
+		hang 2
+	}
 	set state = ##class(CrunchCo.Humidity.Monitor).State("LOC-WARE-001")
 	do $$$AssertEquals(state.current, 74)
 	do $$$AssertEquals(state.alertOpen, 1, "Demo alert is open")
@@ -241,6 +246,74 @@ Method TestPollThroughProduction()
 	do $$$AssertTrue(state.polls > before, "Production stored a new poll")
 	do $$$AssertEquals(state.current, 74, "Readings came through the operation (offline fixture)")
 	do $$$AssertEquals(state.alertOpen, 1, "Process opened the alert")
+}
+
+// ---------- F3.5 weather mock (Docker) ----------
+
+/// The weather-mock container serves the same readings as the bundled fixture, in Open-Meteo's format.
+Method TestMockResponseMatchesFixture()
+{
+	set file = ..SourceRoot()_"docker/weather-mock/html/v1/forecast"
+	if '##class(%File).Exists(file) {
+		do $$$LogMessage("Skipped: "_file_" is not here (IPM install without the repository)")
+		quit
+	}
+	set stream = ##class(%Stream.FileCharacter).%New()
+	do stream.LinkToFile(file)
+	set body = ##class(%DynamicObject).%FromJSON(stream)
+	do $$$AssertStatusOK(##class(CrunchCo.Humidity.OpenMeteo).Parse(body, .mock), "Open-Meteo parser reads the mock response")
+	do $$$AssertStatusOK(##class(CrunchCo.Humidity.Monitor).FixtureReadings(.fixture))
+	set (fixtureCurrent, fixtureMax, mockMax) = "", iter = fixture.%GetIterator()
+	while iter.%GetNext(, .r) {
+		set:r.kind="observed" fixtureCurrent = r
+		set:(r.kind = "forecast")&&(r.rh > fixtureMax) fixtureMax = r.rh
+	}
+	set iter = mock.%GetIterator()
+	while iter.%GetNext(, .r) { set:(r.kind = "forecast")&&(r.rh > mockMax) mockMax = r.rh }
+	do $$$AssertEquals(mock.%Get(0).rh, fixtureCurrent.rh, "Same current humidity as the fixture")
+	do $$$AssertEquals(mock.%Get(0).time, fixtureCurrent.time, "Same current time")
+	do $$$AssertEquals(mockMax, fixtureMax, "Same 48-hour forecast peak")
+}
+
+/// In the Docker stack (mode mock) a poll through the production reads the weather-mock container over HTTP.
+Method TestPollThroughMock()
+{
+	if $get(..Saved("HumiditySourceMode")) '= "mock" {
+		do $$$LogMessage("Skipped: this install does not use the weather-mock container (mode "_$get(..Saved("HumiditySourceMode"), "offline")_")")
+		quit
+	}
+	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("HumiditySourceMode", "mock"))
+	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("WarehouseLocationId", ..#LOC))
+	set before = ##class(CrunchCo.Humidity.Monitor).State(..#LOC).polls
+	set sc = ##class(Ens.Director).CreateBusinessService("CrunchCo Humidity Poll", .service)
+	do $$$AssertStatusOK(sc, "Business service available")
+	quit:$$$ISERR(sc)
+	do $$$AssertStatusOK(service.Poll(), "Poll request sent")
+	for i = 1:1:60 {
+		quit:(##class(CrunchCo.Humidity.Monitor).State(..#LOC).polls > before)
+		hang 0.5
+	}
+	set state = ##class(CrunchCo.Humidity.Monitor).State(..#LOC)
+	do $$$AssertEquals(state.source, "mock", "Readings came from the weather-mock container")
+	do $$$AssertEquals(state.lastError, "", "No source error")
+	do $$$AssertEquals(state.current, 74, "Current humidity from the mock")
+	do $$$AssertEquals(state.forecastMax, 83, "Forecast peak from the mock")
+	do $$$AssertEquals(state.alertOpen, 1, "Alert opened")
+}
+
+/// An unreachable mock is a recorded source failure, not a crash (F3.4).
+Method TestUnreachableMockIsRecorded()
+{
+	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("HumidityMockUrl", "http://127.0.0.1:9"))
+	set sc = ##class(CrunchCo.Humidity.OpenMeteo).GetMock("/v1/forecast", .http)
+	do $$$AssertStatusNotOK(sc, "Connection refused is an error status")
+}
+
+ClassMethod SourceRoot() As %String
+{
+	set root = $get(^CrunchCo.Install("source"))
+	quit:root'="" ##class(%File).NormalizeDirectory(root)
+	quit "/home/irisowner/app/"
 }
 
 // ---------- F3.6 issue text ----------

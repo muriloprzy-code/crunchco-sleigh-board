@@ -27,8 +27,13 @@ Parameter OnTimeWarningFloor = 80;
 /// The warehouse Sleigh Board shows (SC_Data.Location uid). The own test dataset lives in LOC-TEST-001.
 Parameter WarehouseLocationId = "LOC-WARE-001";
 
-/// Humidity source: "offline" (bundled fixture) or "live" (Open-Meteo).
+/// Humidity source: "mock" (the weather-mock container started by docker compose, an Open-Meteo stand-in at
+/// HumidityMockUrl), "live" (Open-Meteo on the internet) or "offline" (readings bundled in the database, for IPM
+/// installs with no weather service). The Docker image sets "mock".
 Parameter HumiditySourceMode = "offline";
+
+/// Base URL of the Open-Meteo stand-in used in "mock" mode (the docker compose service weather-mock).
+Parameter HumidityMockUrl = "http://weather-mock";
 
 /// Seconds between humidity polls.
 Parameter HumidityPollSeconds = 3600;
@@ -63,7 +68,7 @@ Parameter ShortageHorizonDays = 7;
 Parameter MondayActionLimit = 7;
 
 /// Every known setting, in display order.
-Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds,DefaultLatitude,DefaultLongitude,SensitiveProducts,SalesOnTimeTarget,SalesOnTimeWarningFloor,NearExpiryWarningPct,NearExpiryCriticalPct,ShortageHorizonDays,MondayActionLimit";
+Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds,DefaultLatitude,DefaultLongitude,SensitiveProducts,SalesOnTimeTarget,SalesOnTimeWarningFloor,NearExpiryWarningPct,NearExpiryCriticalPct,ShortageHorizonDays,MondayActionLimit,HumidityMockUrl";
 
 /// Current value of a setting: the stored value, or its default.
 ClassMethod Get(key As %String) As %String
@@ -138,7 +143,13 @@ ClassMethod Validate(key As %String, ByRef value As %String) As %Status [ Privat
 		quit $$$OK
 	}
 	if key = "HumiditySourceMode" {
-		quit:'$listfind($listbuild("offline", "live"), value) ..Error("CONFIG_INVALID_VALUE", "HumiditySourceMode must be 'offline' or 'live', got '"_value_"'")
+		quit:'$listfind($listbuild("offline", "live", "mock"), value) ..Error("CONFIG_INVALID_VALUE", "HumiditySourceMode must be 'offline', 'live' or 'mock', got '"_value_"'")
+		quit $$$OK
+	}
+	if key = "HumidityMockUrl" {
+		set value = $zstrip(value, "<>W")
+		set:$extract(value, *)="/" value = $extract(value, 1, *-1)
+		quit:(value '? 1"http"0.1"s"1"://"1.E)||(value [ "?")||(value [ " ") ..Error("CONFIG_INVALID_VALUE", "HumidityMockUrl must be an http(s) base URL such as http://weather-mock, got '"_value_"'")
 		quit $$$OK
 	}
 	if key = "WarehouseLocationId" {

@@ -70,6 +70,9 @@ Method TestSetAndGet()
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("HumidityThreshold"), 75, "Changed threshold is read back")
 	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("HumiditySourceMode", "live"))
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("HumiditySourceMode"), "live", "Changed source mode is read back")
+	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("HumiditySourceMode", "mock"), "mock is a source mode")
+	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("HumidityMockUrl", "http://localhost:8080/"))
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("HumidityMockUrl"), "http://localhost:8080", "Trailing slash dropped")
 }
 
 Method TestInvalidValuesAreRejected()
@@ -82,6 +85,8 @@ Method TestInvalidValuesAreRejected()
 		$listbuild("HumidityThreshold", 101),
 		$listbuild("OnTimeTarget", -5),
 		$listbuild("HumiditySourceMode", "online"),
+		$listbuild("HumidityMockUrl", "ftp://weather-mock"),
+		$listbuild("HumidityMockUrl", "http://weather-mock/v1/forecast?x=1"),
 		$listbuild("HumidityPollSeconds", 0),
 		$listbuild("OnTimeWarningFloor", 120),
 		$listbuild("WarehouseLocationId", ""),

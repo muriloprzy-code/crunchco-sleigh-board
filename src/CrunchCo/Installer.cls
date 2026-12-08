@@ -8,7 +8,7 @@ Class CrunchCo.Installer
 Parameter SCOCUBES = "SupplyShipmentCube,ProductInventoryCube,SalesOrderCube,SalesOrderLineCube,SalesShipmentCube";
 
 /// Sleigh Board cubes, rebuilt on every run so they follow the current reference date.
-Parameter APPCUBES = "SupplierDeliveries,SleighInventory,SleighSalesOrders";
+Parameter APPCUBES = "SupplierDeliveries,SleighInventory,SleighSalesOrders,HumidityAlerts";
 
 /// Web applications: path, dispatch class, description. Password and unauthenticated access are both
 /// enabled so /docs opens in a browser; the API routes still demand an IRIS login (DocsBase.RequireLogin).
@@ -53,6 +53,8 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 		write !, "[CrunchCo] Excluded deliveries logged: ", ##class(CrunchCo.Supplier.Metrics).LogExclusions()
 		$$$ThrowOnError(##class(CrunchCo.Supplier.SCOKpi).Register())
 		write !, "[CrunchCo] SCO Business KPI OnTimeDelivery registered"
+		$$$ThrowOnError(##class(CrunchCo.Dashboard.SCOKpis).Register())
+		write !, "[CrunchCo] SCO Business KPIs ", ##class(CrunchCo.Dashboard.SCOKpis).#NAMES, " registered"
 		$$$ThrowOnError(##class(CrunchCo.REST.SwaggerUI).Load(..Root()_"web/swagger-ui/"))
 		write !, "[CrunchCo] Swagger UI ", ##class(CrunchCo.REST.SwaggerUI).#VERSION, " stored"
 		$$$ThrowOnError(..WebApps())

@@ -1,6 +1,8 @@
 /// F3 business service: polls the humidity of the configured warehouse every HumidityPollSeconds.
 /// The adapter wakes up every CallInterval seconds (60, set by the installer); the configured interval is read
 /// on every wake-up, so changing it in CrunchCo.Config applies without restarting anything (F3.2).
+/// The first wake-up after the production starts always polls, so a container start (or restart) has fresh data
+/// within a minute, whatever happened before.
 Class CrunchCo.Humidity.PollService Extends Ens.BusinessService
 {
 
@@ -10,9 +12,13 @@ Property TargetConfigName As Ens.DataType.ConfigName [ InitialExpression = "Crun
 
 Parameter SETTINGS = "TargetConfigName:Basic";
 
+/// Set after the first poll of this job (the production started it).
+Property Started As %Boolean [ InitialExpression = 0, Transient ];
+
 Method OnProcessInput(pInput As %RegisteredObject, Output pOutput As %RegisteredObject) As %Status
 {
-	quit:'..IsDue($get(^CrunchCo.Humidity("lastPoll")), ..Now()) $$$OK
+	quit:..Started&&'..IsDue($get(^CrunchCo.Humidity("lastPoll")), ..Now()) $$$OK
+	set ..Started = 1
 	quit ..Poll()
 }
 

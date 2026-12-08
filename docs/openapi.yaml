@@ -1,7 +1,7 @@
 openapi: "3.0.3"
 info:
   title: "Sleigh Board API"
-  version: "1.0.0"
+  version: "1.1.0"
   description: "Sleigh Board REST API (web application /crunchco/api/v1). F2: which lot of an item to pack next, by the FEFO rule (first expired, first out), skipping expired lots and lots too close to expiry to reach a store. F5: Sam's Monday to-do and the reasons behind it. Interactive documentation at /crunchco/api/v1/docs."
 servers:
   - url: "/crunchco/api/v1"
