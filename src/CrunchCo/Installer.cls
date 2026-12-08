@@ -49,6 +49,19 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 		$$$ThrowOnError(##class(CrunchCo.REST.SwaggerUI).Load(..Root()_"web/swagger-ui/"))
 		write !, "[CrunchCo] Swagger UI ", ##class(CrunchCo.REST.SwaggerUI).#VERSION, " stored"
 		$$$ThrowOnError(..WebApps())
+		$$$ThrowOnError(##class(CrunchCo.Humidity.Monitor).LoadFixture(..Root()_"data/humidity_fixture.csv"))
+		// Adding hosts to the running production commits the caller's open transaction (IPM activates the
+		// module inside one). Put the transaction level back so IPM can finish its own TCOMMIT.
+		set level = $tlevel
+		set sc = ##class(CrunchCo.Humidity.Production).Install()
+		while $tlevel < level { tstart }
+		$$$ThrowOnError(sc)
+		write !, "[CrunchCo] Humidity hosts added to ", ##class(CrunchCo.Humidity.Production).#PRODUCTION
+		if ##class(CrunchCo.Config).Get("HumiditySourceMode") = "offline" {
+			// First offline poll right away, so the demo alert is there as soon as the stack is up.
+			set state = ##class(CrunchCo.Humidity.Monitor).Poll()
+			write !, "[CrunchCo] Humidity ", state.location, ": ", state.current, "% (", state.status, "), poll ", state.lastAction
+		}
 		set ^CrunchCo.Install("lastRun") = $zdatetime($ztimestamp, 3)
 		write !, "[CrunchCo] Installation complete", !
 	} catch ex {

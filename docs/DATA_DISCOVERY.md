@@ -212,6 +212,13 @@ No SCO sample dashboard in `SC` (only the Interoperability `Ens/Analytics/Activi
   closing: `SC.Core.API.KPI.IssueApiImpl.CloseIssue(issueId, body, .statusCode)`. Persistent class `SC.Data.Issue`.
 - `description` is limited to **128 characters**; the sensitive-product list (F3.6) must go into `issueData` (512) or be shortened.
 - Not exercised yet (no issue was created during discovery, to keep the data clean). **OPEN:** confirm in Stage 4 which `status` values SCO's UI expects.
+- **Confirmed in Stage 4:** `status` VALUELIST is `open`, `workflow`, `workflow action triggered`, `workflow action success`,
+  `workflow action error`, `closed`; `resolutionType` VALUELIST is `manual`, `bpl`, `noLongerValid`; `severity` and
+  `urgency` are integers (no documented scale; Sleigh Board uses severity 2, an assumption).
+  `IssueApiImpl.CreateIssue` / `UpdateIssue` need a `%response` object (they set an HTTP status). Date fields in the JSON
+  body must be ISO 8601 (`2026-12-11T08:00:00Z`): an ODBC timestamp is rejected (ERROR #9406).
+  `SC.Core.API.KPI.IssueApiImpl.CloseIssue` closes with `resolutionType` `manual` and ignores the body; Sleigh Board
+  closes through `UpdateIssue` (`status` `closed`, `resolutionType` `noLongerValid`, `resolutionNote`, `closeTime`).
 
 ### Interoperability
 

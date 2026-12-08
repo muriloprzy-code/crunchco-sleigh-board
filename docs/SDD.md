@@ -94,6 +94,9 @@ Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/
 | Q10 | IPM instalado no Dockerfile a partir de uma release fixa baixada no build |
 | Q11 (Etapa 2) | Dataset próprio num armazém separado, `LOC-TEST-001`; F1, F2 e o painel filtram pelo armazém configurado (`WarehouseLocationId`, padrão `LOC-WARE-001`) |
 | Q12 (Etapa 2) | Atraso médio e P90 contam só as entregas atrasadas |
+| Q13 (Etapa 4) | F3: o alerta abre quando a umidade atual OU a máxima prevista nas próximas 48 h atinge o limite; fecha quando as duas voltam ao normal |
+| Q14 (Etapa 4) | F3.3: abre com umidade >= limite (70%); fecha com as duas < limite - 5 (65%) |
+| Q15 (Etapa 4) | F3.6: produtos sensíveis padrão = todos os biscoitos e as bengalas: `PART001`, `PART003`, `PART004`, `PART005`, `PART006` (configurável em `SensitiveProducts`) |
 
 **Nomes reais (substituem as suposições deste spec)**
 
@@ -426,13 +429,23 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 
 **Janela:** 14 a 16/12. **Pedido:** "Execute somente a Etapa 4."
 
-- [ ] Produção de Interoperability: serviço periódico, operação HTTP para a Open-Meteo e processo de comparação com o limite
-- [ ] Tabela `HumidityReading` e arquivo `data/humidity_fixture.csv` para o modo offline
-- [ ] F3.1 a F3.6 (seção 8): alerta único por episódio, histerese, falha da API sem derrubar a produção, produtos sensíveis no problema
-- [ ] KPI `WarehouseHumidity`
-- [ ] Testes com série sintética e resposta de erro simulada
+- [x] Produção de Interoperability: serviço periódico, operação HTTP para a Open-Meteo e processo de comparação com o limite
+- [x] Tabela `HumidityReading` e arquivo `data/humidity_fixture.csv` para o modo offline
+- [x] F3.1 a F3.6 (seção 8): alerta único por episódio, histerese, falha da API sem derrubar a produção, produtos sensíveis no problema
+- [x] KPI `WarehouseHumidity`
+- [x] Testes com série sintética e resposta de erro simulada
 
 **Critério de saída:** F3.1 a F3.6 passam e `docker compose up` funciona sem internet, com o alerta aparecendo no modo offline.
+
+**Notas da Etapa 4 (07/12/2026)**
+
+- Hosts `CrunchCo Humidity Poll` (BS), `CrunchCo Humidity Alert` (BP em código) e `CrunchCo Open-Meteo` (BO HTTP) adicionados à `SCDefaultProduction` e salvos na classe da produção (sobrevivem ao reinício). A regra fica em `CrunchCo.Humidity.Monitor`, testável sem a produção.
+- "Atual" = última leitura observada; previsão = leituras previstas nas 48 h seguintes. Nenhuma regra usa o relógio; o relógio só marca o intervalo de consulta.
+- Fixture offline `data/humidity_fixture.csv`: 74% observado em 11/12/2026 08:00 e pico previsto de 83% às 16:00. O instalador faz a primeira consulta offline, então o alerta já aparece após o `docker compose up`. Conferido com o container sem rede (`--network none`).
+- Problema do SCO: `triggerType` `externalEvent`, `impactedObjectType` `Location`, `issueCategory` `Humidity`, `severity` 2 (escala não documentada no SCO: suposição). Fechamento por `UpdateIssue` com `noLongerValid`.
+- Consultas da mesma localização são serializadas (lock), para a primeira consulta do instalador não colidir com a da produção.
+- Adicionar hosts à produção em execução encerra a transação aberta pelo IPM; o instalador restaura o nível da transação.
+- Modo live conferido uma vez contra a Open-Meteo real (HTTPS, configuração SSL `CrunchCo Open-Meteo`).
 
 ### Etapa 5: F4 (painel Sleigh Board)
 

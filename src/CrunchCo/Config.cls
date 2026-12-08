@@ -14,7 +14,8 @@ Parameter ReferenceDate = "2026-12-11";
 /// Lots expiring within this many days cannot be shipped to stores in time.
 Parameter ExpiryWindowDays = 21;
 
-/// Relative humidity (%) above which a humidity alert is raised.
+/// Relative humidity (%) at or above which a humidity alert is raised (current or forecast, decision Q13/Q14).
+/// The alert closes when both fall below this value minus 5 points (hysteresis).
 Parameter HumidityThreshold = 70;
 
 /// Supplier on-time delivery target (%). At or above: OK.
@@ -32,8 +33,19 @@ Parameter HumiditySourceMode = "offline";
 /// Seconds between humidity polls.
 Parameter HumidityPollSeconds = 3600;
 
+/// Warehouse latitude used when the SCO location has no coordinates (F3.1). Default: CrunchCo Distribution
+/// Center, Harrisburg, PA, as in the contest dataset.
+Parameter DefaultLatitude = 40.26407;
+
+/// Warehouse longitude used when the SCO location has no coordinates (F3.1).
+Parameter DefaultLongitude = -76.79541;
+
+/// Humidity-sensitive products (SC_Data.Product uids, comma-separated) listed in humidity issues (F3.6).
+/// Default: every cookie product and the candy canes (decision Q15).
+Parameter SensitiveProducts = "PART001,PART003,PART004,PART005,PART006";
+
 /// Every known setting, in display order.
-Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds";
+Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds,DefaultLatitude,DefaultLongitude,SensitiveProducts";
 
 /// Current value of a setting: the stored value, or its default.
 ClassMethod Get(key As %String) As %String
@@ -116,12 +128,27 @@ ClassMethod Validate(key As %String, ByRef value As %String) As %Status [ Privat
 		quit:(value = "")||('rs.%Next())||(rs.%GetData(1) = 0) ..Error("CONFIG_UNKNOWN_LOCATION", "WarehouseLocationId must be an SC_Data.Location uid, got '"_value_"'")
 		quit $$$OK
 	}
+	if key = "SensitiveProducts" {
+		set value = $zstrip($translate(value, " "), "<>", ",")
+		quit:value="" ..Error("CONFIG_INVALID_VALUE", "SensitiveProducts must list at least one product id")
+		set bad = ""
+		for i = 1:1:$length(value, ",") {
+			set id = $piece(value, ",", i)
+			set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM SC_Data.Product WHERE %EXACT(uid) = ?", id)
+			if (id = "")||('rs.%Next())||(rs.%GetData(1) = 0) { set bad = "["_id_"]" quit }
+		}
+		set id = $extract(bad, 2, *-1)
+		quit:bad'="" ..Error("CONFIG_UNKNOWN_PRODUCT", "SensitiveProducts: '"_id_"' is not an SC_Data.Product uid")
+		quit $$$OK
+	}
 	// Numeric settings: key -> min^max
 	set range("ExpiryWindowDays") = "0^365"
 	set range("HumidityThreshold") = "0^100"
 	set range("OnTimeTarget") = "0^100"
 	set range("OnTimeWarningFloor") = "0^100"
 	set range("HumidityPollSeconds") = "60^86400"
+	set range("DefaultLatitude") = "-90^90"
+	set range("DefaultLongitude") = "-180^180"
 	quit:'$isvalidnum(value) ..Error("CONFIG_INVALID_NUMBER", key_" must be a number, got '"_value_"'")
 	set value = +value
 	set min = $piece(range(key), "^", 1), max = $piece(range(key), "^", 2)

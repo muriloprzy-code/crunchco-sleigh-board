@@ -13,7 +13,8 @@ docker compose up -d --build
 ```
 
 > Status: work in progress. Done: skeleton, Docker, IPM, installer, own dataset, the supplier on-time KPI (F1),
-> the next-lot API (F2) and interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767).
+> the next-lot API (F2), interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767) and
+> humidity alerts raised as SCO issues (F3).
 
 ## Sam's problem and the solution
 
@@ -21,13 +22,14 @@ docker compose up -d --build
 | --- | --- | --- |
 | Suppliers deliver late | Supplier on-time delivery KPI | Done (see below) |
 | Stock expires before it is packed | Next-expiring lot API (FEFO) | Done (see below) |
-| Humidity softens cookies and candy canes | Humidity alerts raised as SCO issues | Planned |
+| Humidity softens cookies and candy canes | Humidity alerts raised as SCO issues | Done (see below) |
 | No single view of the warehouse | Sleigh Board dashboard | Planned |
 
 ## Prerequisites
 
 - Docker Desktop (or Docker Engine with Compose v2).
-- Internet access during the image build only (base image and the pinned IPM release). The running app needs no internet.
+- Internet access during the image build only (base image and the pinned IPM release). The running app needs no
+  internet: humidity runs from a bundled fixture unless you switch to live mode.
 - Free ports 52773 (web) and 1972 (superserver), or other ports set with `SB_WEB_PORT` / `SB_SUPERSERVER_PORT`.
 
 ## Installation
@@ -80,12 +82,14 @@ All settings live in `CrunchCo.Config` and can be changed at runtime, without re
 | --- | --- | --- |
 | `ReferenceDate` | `2026-12-11` | Business "today" (the dataset snapshot date). The system clock is never used. |
 | `ExpiryWindowDays` | `21` | Lots expiring sooner cannot reach stores in time |
-| `HumidityThreshold` | `70` | Relative humidity (%) that raises an alert |
+| `HumidityThreshold` | `70` | Relative humidity (%) at or above which an alert opens (current or 48-hour forecast); it closes when both are below this minus 5 |
 | `OnTimeTarget` | `90` | Supplier on-time target (%): at or above is OK |
 | `OnTimeWarningFloor` | `80` | Supplier on-time rate (%) at or above which the status is WARNING; below it, CRITICAL |
 | `WarehouseLocationId` | `LOC-WARE-001` | The warehouse shown. The own test dataset lives in `LOC-TEST-001` |
 | `HumiditySourceMode` | `offline` | `offline` (bundled readings) or `live` (Open-Meteo) |
-| `HumidityPollSeconds` | `3600` | Humidity polling interval |
+| `HumidityPollSeconds` | `3600` | Humidity polling interval (applies without a restart) |
+| `DefaultLatitude` / `DefaultLongitude` | `40.26407` / `-76.79541` | Coordinates used when the SCO location has none (the contest warehouse, Harrisburg, PA) |
+| `SensitiveProducts` | `PART001,PART003,PART004,PART005,PART006` | Humidity-sensitive products listed in alerts: the cookies and the candy canes |
 
 ```objectscript
 do ##class(CrunchCo.Config).Set("HumidityThreshold", 75)
@@ -182,6 +186,54 @@ returns `NO_ELIGIBLE_BATCH` (one lot expired, one expiring in 9 days).
 The OpenAPI document is also in [docs/openapi.yaml](docs/openapi.yaml), generated from the class
 (`./scripts/export-openapi.sh`; a test fails if it is out of date).
 
+## Humidity alerts (F3)
+
+**Sam's question:** will humidity soften my cookies and candy canes before I can protect them?
+
+An Interoperability flow, added to SCO's own running production (`SC.Core.BP.SCDefaultProduction`), polls the
+warehouse humidity every `HumidityPollSeconds`:
+
+| Host | Class | Role |
+| --- | --- | --- |
+| `CrunchCo Humidity Poll` | `CrunchCo.Humidity.PollService` | Business service: starts a poll for the configured warehouse |
+| `CrunchCo Humidity Alert` | `CrunchCo.Humidity.AlertProcess` | Business process: gets readings, stores them, opens or closes the SCO issue |
+| `CrunchCo Open-Meteo` | `CrunchCo.Humidity.WeatherOperation` | Business operation: bundled fixture (offline) or Open-Meteo `relative_humidity_2m`, current and next 48 h (live) |
+
+Rules (`CrunchCo.Humidity.Monitor`):
+
+- *Current* is the latest observed reading; the *forecast peak* is the highest forecast in the 48 hours after it.
+  Readings are stored in the table `CrunchCo_Humidity.HumidityReading`.
+- An alert opens when the current value **or** the forecast peak is at or above `HumidityThreshold` (70%), so Sam is
+  warned before the humidity arrives. It opens **one SCO issue per episode**: while humidity stays high nothing new is
+  raised. It closes, and the SCO issue is closed (`noLongerValid`), when both are below 65% (5-point hysteresis).
+- The issue (Issue Management, `SC_Data.Issue`) names the warehouse, the value, the threshold and the forecast peak,
+  and lists the humidity-sensitive products in stock (`issueData`, JSON: id, name, quantity). Episodes are kept in
+  `CrunchCo_Humidity.Episode`.
+- Coordinates come from the SCO location (`coordinates`); without them, from `DefaultLatitude` / `DefaultLongitude`.
+- If Open-Meteo fails, the poll is logged as a warning, the last reading is kept and the data is marked *STALE*; the
+  production keeps running.
+- KPI `WarehouseHumidity`: current value, forecast peak, threshold, status (OK, WARNING, CRITICAL), alert open, reading
+  time, data FRESH or STALE, SCO issue id.
+
+**Offline mode (default).** `data/humidity_fixture.csv` holds hourly readings around the reference date: 74% observed
+on 2026-12-11 at 08:00 and a forecast peak of 83% at 16:00. The installer runs the first poll, so right after
+`docker compose up` there is an open issue: *"Humidity 74% at LOC-WARE-001 (threshold 70%), forecast peak 83%;
+5 sensitive products in stock"*. See it in SCO's Issue Management, or:
+
+```objectscript
+write ##class(CrunchCo.Humidity.Monitor).State().%ToJSON()
+```
+
+**Live mode.** With internet access, switch to Open-Meteo (HTTPS, TLS configuration `CrunchCo Open-Meteo`); the next
+poll uses real data for the warehouse coordinates:
+
+```objectscript
+do ##class(CrunchCo.Config).Set("HumiditySourceMode", "live")
+```
+
+The dataset is from 2026 and the reference date is fixed, so offline mode is the main demo path; live mode shows
+today's real humidity.
+
 ## Interactive API docs for any `%CSP.REST` class (Community Idea)
 
 Idea: [DPI-I-767 "Automatically Expose Interactive API Documentation"](https://ideas.intersystems.com/ideas/DPI-I-767)
@@ -255,6 +307,8 @@ With the stack running:
 
 It runs every `%UnitTest` class in `tests/` inside the container and exits non-zero if any test fails.
 HTTP tests create a throwaway IRIS user with a random password and delete it afterwards; no credential is stored.
+Humidity tests run synthetic series against the test warehouses (`LOC-TEST-001`, `LOC-TEST-002`) and delete the
+issues, readings and episodes they create.
 With IPM: `zpm "crunchco-sleigh-board test"`.
 
 ## Design decisions and data assumptions
@@ -270,6 +324,10 @@ taken before coding. Main points so far:
   unauthenticated access only so the docs open in a browser; API routes answer 401 without a login. They grant the
   namespace database role, so any IRIS user can call them. F2 uses embedded SQL with host variables (parameterized).
 - A lot with no expiration date would be treated as expired (the dataset has none).
+- Humidity hosts are added to SCO's own production (one production runs per namespace), idempotently, without
+  changing SCO's items; the change is saved in the production class so it survives a restart.
+- Humidity issues use `triggerType` `externalEvent`, `impactedObjectType` `Location` and severity 2. SCO does not
+  document a severity scale, so the value 2 is an assumption.
 
 ## Bonus Table
 

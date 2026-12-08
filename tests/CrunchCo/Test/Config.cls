@@ -29,6 +29,24 @@ Method TestDefaults()
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("HumidityPollSeconds"), 3600, "Humidity poll interval defaults to 1 hour")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("OnTimeWarningFloor"), 80, "On-time warning floor defaults to 80%")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("WarehouseLocationId"), "LOC-WARE-001", "Warehouse defaults to the contest warehouse")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("DefaultLatitude"), 40.26407, "Fallback latitude defaults to the contest warehouse")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("DefaultLongitude"), -76.79541, "Fallback longitude defaults to the contest warehouse")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("SensitiveProducts"), "PART001,PART003,PART004,PART005,PART006", "Sensitive products default to cookies and candy canes")
+}
+
+Method TestSensitiveProductsValidation()
+{
+	do ##class(CrunchCo.Config).Reset()
+	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("SensitiveProducts", " PART009, PART001 "), "A list of real product ids is accepted")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("SensitiveProducts"), "PART009,PART001", "Spaces are removed")
+	for bad = "", "PART001,NOPE", "PART001,,PART003", "part001" {
+		set sc = ##class(CrunchCo.Config).Set("SensitiveProducts", bad)
+		do $$$AssertStatusNotOK(sc, "Rejects SensitiveProducts='"_bad_"'")
+	}
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("SensitiveProducts"), "PART009,PART001", "Value unchanged after rejected sets")
+	do $$$AssertStatusNotOK(##class(CrunchCo.Config).Set("DefaultLatitude", 91), "Latitude must be within -90..90")
+	do $$$AssertStatusNotOK(##class(CrunchCo.Config).Set("DefaultLongitude", -181), "Longitude must be within -180..180")
+	do ##class(CrunchCo.Config).Reset()
 }
 
 Method TestReferenceDateIsNotSystemDate()
