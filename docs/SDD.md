@@ -478,16 +478,23 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 
 **Janela:** 18 a 20/12 (terminar o código em 19/12 e usar o último dia só para correções). **Bônus:** IPM (segunda parte), demo online (opcional). **Pedido:** "Execute somente a Etapa 6."
 
-- [ ] README final em inglês: TL;DR, instalação passo a passo, como abrir o painel, a API e o alerta, decisões de design e testes
-- [ ] Publicar o pacote IPM e documentar o comando de instalação e como conferir o resultado
-- [ ] Cadastrar o app no Open Exchange com o mesmo README do GitHub
-- [ ] Instalar do zero em máquina limpa, seguindo só o README
-- [ ] Rodar todos os testes e conferir o checklist de entrega da seção 11
+- [x] README final em inglês: TL;DR, instalação passo a passo, como abrir o painel, a API e o alerta, decisões de design e testes
+- [ ] Publicar o pacote IPM e documentar o comando de instalação e como conferir o resultado (pacote pronto e testado; documentação feita; a publicação no registro é do autor)
+- [ ] Cadastrar o app no Open Exchange com o mesmo README do GitHub (autor)
+- [x] Instalar do zero em máquina limpa, seguindo só o README
+- [x] Rodar todos os testes e conferir o checklist de entrega da seção 11
 - [ ] Opcional: demo online no Developer Cloud, com URL e credenciais no README
-- [ ] Reconferir a ideia DPI-I-767 e fechar a Tabela de Bônus com provas e `+`
+- [x] Reconferir a ideia DPI-I-767 e fechar a Tabela de Bônus com provas e `+`
 - [ ] Congelar o código até 20/12 às 23h59 (horário do leste dos EUA)
 
 **Critério de saída:** checklist da seção 11 completo e app aprovado para o concurso.
+
+**Notas da Etapa 6 (07/12/2026)**
+
+- Pacote IPM 1.0.0: `FileCopy` de `data/`, `web/` e `THIRD_PARTY_LICENSES.md` para `<mgr>/crunchco-sleigh-board/` antes do instalador. Conferido gerando o `.tgz` e instalando num container SCO limpo (imagem sem o app): instalação completa e 92 testes passando. Gerar o pacote para publicar a partir de um container recém-construído (num container de desenvolvimento, classes de teste compiladas entram no pacote).
+- Instalação do zero conferida com `git clone` do repositório e `docker compose up -d --build`, seguindo só o README: 92 testes passando.
+- Ideia DPI-I-767 reconferida em 07/12/2026: continua "Community Opportunity".
+- Ficam com o autor: criar o repositório público e enviar o código, publicar o pacote no registro IPM, cadastrar no Open Exchange, link do perfil da Developer Community no README e o congelamento até 20/12.
 
 ### Etapa 7: Sem código (votação)
 
@@ -525,10 +532,10 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 **Checklist de entrega**
 
 - [ ] Repositório público no GitHub ou GitLab com licença open source
-- [ ] Instalação testada do zero em máquina limpa, seguindo só o README
-- [ ] Usa a imagem exata do SCO exigida
+- [x] Instalação testada do zero em máquina limpa, seguindo só o README
+- [x] Usa a imagem exata do SCO exigida
 - [ ] README idêntico no repositório e no Open Exchange, com TL;DR
-- [ ] Vídeo ou descrição de funcionamento
+- [x] Vídeo ou descrição de funcionamento (descrição no README; vídeo na Etapa 7)
 - [ ] App cadastrado no Open Exchange (nova submissão) e aprovado pela organização
 - [ ] Código congelado até 20/12/2026 23h59 (leste dos EUA)
 - [ ] Tabela de Bônus preenchida, se aplicável
