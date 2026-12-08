@@ -45,7 +45,7 @@ Sleigh Board dashboard (F4), and interactive API docs for any `%CSP.REST` class 
 ### Docker Compose (recommended)
 
 ```bash
-git clone <this repository>
+git clone https://github.com/muriloprzy-code/crunchco-sleigh-board.git
 cd crunchco-sleigh-board
 docker compose up -d --build
 ```
