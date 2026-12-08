@@ -448,19 +448,19 @@ taken before coding. Main points so far:
 
 ## Bonus Table
 
-| Bonus title | Proof | Added |
+| Bonus Title | Proof | Added |
 | --- | --- | --- |
-| Create your own dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
-| Business Intelligence visualization |  |  |
+| Build Your Own Dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
+| Business Intelligence Visualization |  |  |
 | Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
-| Docker container usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data; `./scripts/test.sh` tests it | + |
-| IPM package deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
-| Online demo |  |  |
-| Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
-| Find a bug in Supply Chain Orchestrator |  |  |
-| Complete the survey |  |  |
-| First article on Developer Community |  |  |
-| Second article on Developer Community |  |  |
+| Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data; `./scripts/test.sh` tests it | + |
+| IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
+| Online Demo |  |  |
+| Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. It lets the warehouse team try the next-lot API that tells Sam which lot to pack, from a browser, with no extra tools. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
+| Find a Bug in Supply Chain Orchestrator | [docs/SCO_BUGS.md](docs/SCO_BUGS.md), with steps to reproduce on `supplychainorchestrator-community:2026.1-1.7.3`: **BUG-1** `SalesOrderCube` marks orders shipped on the committed day as Late (1,933 Late instead of 1,145 by day); **BUG-2** `DataLoader` drops `TransportMode` and `LatestCoordinate` from shipment files. Reconfirmed on a clean install on 2026-12-08 | + |
+| Complete the Survey |  |  |
+| First Article on Developer Community |  |  |
+| Second Article on Developer Community |  |  |
 | Video |  |  |
 
 ## Authors

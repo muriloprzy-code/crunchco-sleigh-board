@@ -2,7 +2,8 @@
 
 Environment: `supplychainorchestrator-community:2026.1-1.7.3` (IRIS 2026.1 Build 234U), namespace `SC`,
 contest dataset loaded with `SC.Core.Util.DataLoader.LoadData`. Found during Stage 0 on 2026-12-07.
-Status: **candidates**, not yet reported. The author decides which ones to submit.
+Status: BUG-1 and BUG-2 are claimed in the README Bonus Table. All three were reproduced again on a clean
+install (`docker compose up -d --build`) on 2026-12-08 with the same results.
 
 ## BUG-1: `SalesOrderCube` marks orders shipped on the committed day as Late
 
@@ -29,7 +30,7 @@ shipped on the committed day are misclassified.
 
 **Steps to reproduce**
 
-1. Load the contest dataset as above. `salesShipments.csv` has 139 rows with `TransportMode` (e.g. `Truck`) and `LatestCoordinate`.
+1. Load the contest dataset as above. `salesShipments.csv` has 139 rows with `TransportMode` (e.g. `Truck`) and 270 with `LatestCoordinate`.
 2. `SELECT COUNT(transportMode), COUNT(latestCoordinate) FROM SC_Data.SalesShipment` -> `0, 0`.
 3. `SalesShipmentCube` `[transportMode].[H1].[mode]` shows only `Unknown` (4,204).
 
