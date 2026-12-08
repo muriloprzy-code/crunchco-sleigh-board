@@ -36,10 +36,27 @@ shipped on the committed day are misclassified.
 
 **Expected:** the columns exist in `SC_Data.SalesShipment` / `SupplyShipment` and should be loaded.
 
-## BUG-3 (minor): `DataLoader.LoadData` skips `BOM.csv`
+## BUG-3: `BOM.csv` cannot be loaded with SCO's own loader, and the failure is silent
 
 `LoadData(dir)` loads 16 files but never `BOM.csv`, although `LoadBOM(dir)` exists. `SC_Data.BOM` stays empty
-(39 rows in the file). Needs confirmation that this is not intended.
+(39 rows in the file). Calling `SC.Core.Util.DataLoader.LoadBOM(dir)` on the contest folder does not help either:
+
+1. it reads `bom.csv` (lower case), while the contest file is `BOM.csv` (Linux file names are case sensitive);
+2. with the file renamed, `LOAD DATA` stops: `Invalid VALUE column, 'parentitemid' is not defined in header`
+   (the header says `Parent Item Id`, `Unit of Measure`, `Is Alternate`, with spaces);
+3. with the spaces removed, every row fails: `Field 'SC_Data.BOM.isAlternate' (value 'NO') failed validation`
+   (the column is boolean; the file says `NO`/`YES`).
+
+In all three cases `LoadBOM` prints `0 Rows Affected`, `BOM Loaded.` and returns `$$$OK`, so a caller cannot tell
+that nothing was loaded. Reproduce (SC namespace, contest data in `/data/`):
+
+```
+set sc = ##class(SC.Core.Util.DataLoader).LoadBOM("/data/")
+write sc, " ", ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM SC_Data.BOM").%Next()
+```
+
+Workaround in Sleigh Board (`CrunchCo.Installer.LoadBOM`, F5.1): a temporary copy named `bom.csv` with the header
+spaces removed and `NO`/`YES` as `0`/`1`, loaded with `LoadBOM`, then the row count is checked (39).
 
 ## Notes (behavior, probably by design, not bugs)
 

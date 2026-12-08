@@ -47,6 +47,7 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 			$$$ThrowOnError(..LoadOwnDataset(ownDir))
 			set loaded = 1
 		}
+		$$$ThrowOnError(..EnsureBOM(dataDir))
 		if loaded { $$$ThrowOnError(..BuildCubes(..#SCOCUBES)) }
 		$$$ThrowOnError(..BuildCubes(..#APPCUBES))
 		write !, "[CrunchCo] Excluded deliveries logged: ", ##class(CrunchCo.Supplier.Metrics).LogExclusions()
@@ -108,6 +109,70 @@ ClassMethod LoadDataset(dataDir As %String) As %Status
 	quit:$$$ISERR(sc) sc
 	set ^CrunchCo.Install("datasetLoaded") = $zdatetime($ztimestamp, 3)
 	quit $$$OK
+}
+
+/// F5.1: load the basket recipes (BOM.csv), which SC.Core.Util.DataLoader.LoadData skips (BUG-3). Only when
+/// SC_Data.BOM is empty, so running it again changes nothing.
+ClassMethod EnsureBOM(dataDir As %String = {..DefaultDataDir()}) As %Status
+{
+	if ..IsBOMLoaded() {
+		write !, "[CrunchCo] Basket recipes (BOM) already loaded, skipping"
+		quit $$$OK
+	}
+	quit ..LoadBOM(dataDir)
+}
+
+ClassMethod IsBOMLoaded() As %Boolean
+{
+	&sql(SELECT COUNT(*) INTO :n FROM SC_Data.BOM)
+	quit (SQLCODE = 0) && (n > 0)
+}
+
+/// Load BOM.csv with SCO's own SC.Core.Util.DataLoader.LoadBOM. That loader reads "bom.csv" in lower case, wants
+/// header names without spaces and 0/1 in IsAlternate, while the contest file has "BOM.csv", "Parent Item Id" and
+/// NO/YES; on a mismatch it loads nothing and still returns OK (BUG-3). So a copy with only those three things
+/// normalized goes to a temporary folder, and the row count is checked afterwards.
+ClassMethod LoadBOM(dataDir As %String) As %Status
+{
+	set sc = ..CheckDir(dataDir, "BOM.csv")
+	quit:$$$ISERR(sc) sc
+	set dataDir = ##class(%File).NormalizeDirectory(dataDir)
+	set tmp = ##class(%File).NormalizeDirectory("crunchco-bom-"_$job, ##class(%File).GetDirectory(##class(%File).TempFilename("csv")))
+	do ##class(%File).RemoveDirectoryTree(tmp)
+	quit:'##class(%File).CreateDirectoryChain(tmp) $$$ERROR($$$GeneralError, "INSTALL_TEMP_DIR: cannot create "_tmp)
+	try {
+		set in = ##class(%Stream.FileCharacter).%New()
+		$$$ThrowOnError(in.LinkToFile(dataDir_"BOM.csv"))
+		set out = ##class(%Stream.FileCharacter).%New()
+		$$$ThrowOnError(out.LinkToFile(tmp_"bom.csv"))
+		set flagColumn = 0, rows = 0
+		while 'in.AtEnd {
+			set line = $zstrip(in.ReadLine(), ">", $char(13))
+			continue:line=""
+			if 'flagColumn {
+				set line = $translate(line, " ")
+				for i = 1:1:$length(line, ",") { set:$zconvert($piece(line, ",", i), "U")="ISALTERNATE" flagColumn = i }
+				set:'flagColumn flagColumn = -1
+			} elseif flagColumn > 0 {
+				set flag = $zconvert($zstrip($piece(line, ",", flagColumn), "<>W"), "U")
+				set:flag'="" $piece(line, ",", flagColumn) = $case(flag, "YES": 1, "Y": 1, "TRUE": 1, "1": 1, : 0)
+				set rows = rows + 1
+			}
+			$$$ThrowOnError(out.WriteLine(line))
+		}
+		$$$ThrowOnError(out.%Save())
+		kill in, out
+		write !, "[CrunchCo] Loading basket recipes (BOM, ", rows, " rows) from ", dataDir
+		$$$ThrowOnError(##class(SC.Core.Util.DataLoader).LoadBOM(tmp))
+		if '..IsBOMLoaded() {
+			$$$ThrowStatus($$$ERROR($$$GeneralError, "INSTALL_BOM_NOT_LOADED: SC.Core.Util.DataLoader.LoadBOM loaded no rows from "_dataDir_"BOM.csv"))
+		}
+		set ^CrunchCo.Install("bomLoaded") = $zdatetime($ztimestamp, 3)
+	} catch ex {
+		set sc = ex.AsStatus()
+	}
+	do ##class(%File).RemoveDirectoryTree(tmp)
+	quit sc
 }
 
 /// Load the own dataset (data/own_dataset) with SCO's per-file loaders. Needs the contest products.

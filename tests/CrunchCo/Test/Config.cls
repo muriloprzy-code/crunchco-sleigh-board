@@ -36,6 +36,8 @@ Method TestDefaults()
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("SalesOnTimeWarningFloor"), 85, "Sales on-time warning floor defaults to 85%")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("NearExpiryWarningPct"), 20, "Near-expiry OK limit defaults to 20%")
 	do $$$AssertEquals(##class(CrunchCo.Config).Get("NearExpiryCriticalPct"), 35, "Near-expiry WARNING limit defaults to 35%")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("ShortageHorizonDays"), 7, "F5 shortage horizon defaults to 7 days")
+	do $$$AssertEquals(##class(CrunchCo.Config).Get("MondayActionLimit"), 7, "F5 to-do shows up to 7 actions")
 }
 
 Method TestSensitiveProductsValidation()

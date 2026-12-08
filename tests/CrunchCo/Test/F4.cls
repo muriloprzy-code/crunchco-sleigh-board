@@ -240,13 +240,14 @@ Method TestDashboardPublished()
 	do client.Close()
 }
 
-Method TestExactlyEightWidgetsInOrder()
+Method TestWidgetsInOrder()
 {
+	// F4.5 eight widgets, F5.8 four more: Sam's Monday to-do first.
 	set dashboard = ..Dashboard()
 	quit:'$isobject(dashboard)
-	set titles = $lb("Frost Watch", "Near-expiry stock", "Sales orders on time", "Supplier on-time rate", "Pack first", "Naughty or Nice", "Fresh by Christmas", "Revenue by product")
-	set sources = $lb("WarehouseHumidity.kpi", "NearExpiryStockPct.kpi", "SalesOrdersOnTimePct.kpi", "OnTimeDelivery.kpi", "PackFirst.kpi", "WorstSuppliers.kpi", "FreshByChristmas.kpi", "RevenueByProduct.kpi")
-	do $$$AssertEquals(dashboard.widgets.Count(), 8, "Exactly 8 widgets")
+	set titles = $lb("Sam's Monday to-do", "Frost Watch", "Will the baskets ship?", "Near-expiry stock", "Sales orders on time", "Call list", "Use it or lose it", "Supplier on-time rate", "Naughty or Nice", "Pack first", "Fresh by Christmas", "Revenue by product")
+	set sources = $lb("MondayToDo.kpi", "WarehouseHumidity.kpi", "BasketsShip.kpi", "NearExpiryStockPct.kpi", "SalesOrdersOnTimePct.kpi", "CallList.kpi", "UseOrLose.kpi", "OnTimeDelivery.kpi", "WorstSuppliers.kpi", "PackFirst.kpi", "FreshByChristmas.kpi", "RevenueByProduct.kpi")
+	do $$$AssertEquals(dashboard.widgets.Count(), 12, "Exactly 12 widgets")
 	set lastPos = -1
 	for i = 1:1:dashboard.widgets.Count() {
 		set w = dashboard.widgets.GetAt(i)
@@ -268,7 +269,7 @@ Method TestPaletteApplied()
 	do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#C9A227", "Gold borders")
 	for i = 1:1:dashboard.widgets.Count() {
 		set w = dashboard.widgets.GetAt(i)
-		set expected = $select(i = 1: "#DCE9F2", 1: "#FFFFFF")
+		set expected = $select($piece(w.title, ":") = "Frost Watch": "#DCE9F2", 1: "#FFFFFF")
 		do $$$AssertEquals($zconvert(w.backgroundColor, "U"), expected, "Widget "_i_" background")
 	}
 }
@@ -276,7 +277,7 @@ Method TestPaletteApplied()
 Method TestEveryStatusKPIShowsText()
 {
 	// F4.7: each KPI has a status text and a numeric health for the lamp (1 OK green, -0.5 WARNING light red, -1 CRITICAL red)
-	for name = "WarehouseHumidity", "NearExpiryStockPct", "SalesOrdersOnTimePct", "OnTimeDelivery" {
+	for name = "WarehouseHumidity", "NearExpiryStockPct", "SalesOrdersOnTimePct", "OnTimeDelivery", "BasketsShip" {
 		set row = ..KPI(name, $lb("Status", "Health"))
 		do $$$AssertTrue($listfind($lb("OK", "WARNING", "CRITICAL", "NO DATA"), $listget(row, 1)), name_" status is text: "_$listget(row, 1))
 		set health = $case($listget(row, 1), "OK": 1, "WARNING": -0.5, "CRITICAL": -1, : "")

@@ -5,8 +5,9 @@
 ## TL;DR
 
 Sleigh Board is an InterSystems IRIS app for Sam, the warehouse manager at CrunchCo Distribution.
-On one screen it answers Monday-morning questions: which supplier to chase, which lot to pack first, and where
-humidity threatens the stock. It runs on the SCO Community Edition image with the contest dataset preloaded:
+On one screen it answers Monday-morning questions with a ranked to-do list: will this week's gift baskets ship,
+which supplier to call, which stock to use before it is lost, which lot to pack first, and where humidity threatens
+the stock. It runs on the SCO Community Edition image with the contest dataset preloaded:
 
 ```bash
 docker compose up -d --build
@@ -17,12 +18,13 @@ When the container is up (log in with the default credentials of the SCO Communi
 | What | Where |
 | --- | --- |
 | Sleigh Board dashboard | <http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard> |
-| Next-lot API, interactive docs | <http://localhost:52773/crunchco/api/v1/docs> |
+| Next-lot and Monday to-do API, interactive docs | <http://localhost:52773/crunchco/api/v1/docs> |
 | Humidity alert (SCO issue) | SCO Issue Management, or the Frost Watch widget on the dashboard |
 | Management Portal (`SC` namespace) | <http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC> |
 
 Inside: a supplier on-time KPI (F1), a next-lot API (F2), humidity alerts raised as SCO issues (F3), the
-Sleigh Board dashboard (F4), and interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767).
+Sleigh Board dashboard (F4), Sam's Monday decisions built on the basket recipes, demand plan and stock limits (F5),
+and interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767).
 
 ## Sam's problem and the solution
 
@@ -32,6 +34,10 @@ Sleigh Board dashboard (F4), and interactive API docs for any `%CSP.REST` class 
 | Stock expires before it is packed | Next-expiring lot API (FEFO) | Done (see below) |
 | Humidity softens cookies and candy canes | Humidity alerts raised as SCO issues | Done (see below) |
 | No single view of the warehouse | Sleigh Board dashboard | Done (see below) |
+| Too many numbers, no clear first step | Sam's Monday to-do: ranked actions with the reason in numbers | Done (see below) |
+| Will this week's baskets ship? | Basket check against the recipes (BOM), stock on hand and trucks on the road | Done (see below) |
+| Late trucks, but whom to call first? | Call list ranked by the baskets waiting on each supplier | Done (see below) |
+| Stock the forecast will never use | Use it or lose it, from the SCO demand plan | Done (see below) |
 
 ## Prerequisites
 
@@ -114,6 +120,8 @@ All settings live in `CrunchCo.Config` and can be changed at runtime, without re
 | `SalesOnTimeWarningFloor` | `85` | Sales orders on time (%) at or above which the status is WARNING; below it, CRITICAL |
 | `NearExpiryWarningPct` | `20` | Near-expiry stock (%) above which the status is WARNING; up to it, OK |
 | `NearExpiryCriticalPct` | `35` | Near-expiry stock (%) above which the status is CRITICAL |
+| `ShortageHorizonDays` | `7` | Open sales orders committed up to this many days after the reference date (overdue ones too) are checked by "Will the baskets ship?" |
+| `MondayActionLimit` | `7` | Most actions in Sam's Monday to-do |
 
 The cubes are built for the reference date and the expiry window. After changing `ReferenceDate` or
 `ExpiryWindowDays`, rebuild them (or run the installer again):
@@ -278,18 +286,22 @@ Open it at:
 Log in with any IRIS user of the `SC` namespace. The web application `/csp/sleighboard` grants the role
 `CrunchCo_Dashboard`, created by the installer: use of the IRIS BI portal and `SELECT` on the SCO tables, nothing more.
 
-Eight widgets, most urgent first; each title says the theme and what it shows:
+Twelve widgets on one screen, most urgent first; each title says the theme and what it shows:
 
 | # | Widget | Shows | Source |
 | --- | --- | --- | --- |
-| 1 | Frost Watch | Humidity now, forecast peak in the next 48 h, alert threshold, data fresh or stale, open SCO issue | KPI `WarehouseHumidity` (F3) |
-| 2 | Near-expiry stock | % of units expiring in fewer than 21 days, the units, the stock and the expired units | KPI `NearExpiryStockPct` |
-| 3 | Sales orders on time | % of the sales orders due that shipped complete by the committed day, with on time, due, late and pending counts | KPI `SalesOrdersOnTimePct` |
-| 4 | Supplier on-time rate | Supplier deliveries on time, deliveries, shipments at risk and the target | KPI `OnTimeDelivery` (F1) |
-| 5 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units, lot | KPI `PackFirst`, using the F2 rule |
-| 6 | Naughty or Nice | The five suppliers with the worst on-time rate, with average and P90 delay | KPI `WorstSuppliers` (F1) |
-| 7 | Fresh by Christmas | Units by expiry bucket: Expired, Under 21 days, 21 to 45 days, Over 45 days | Cube `SleighInventory` |
-| 8 | Revenue by product | Sales order value per gift basket (USD) | SCO cube `SalesOrderLineCube` |
+| 1 | Sam's Monday to-do | Up to seven actions for today, each with the reason in numbers | KPI `MondayToDo` (F5) |
+| 2 | Frost Watch | Humidity now, forecast peak in the next 48 h, alert threshold, data fresh or stale, open SCO issue | KPI `WarehouseHumidity` (F3) |
+| 3 | Will the baskets ship? | Open orders due this week: ready from stock, waiting on trucks, at risk; baskets; due date | KPI `BasketsShip` (F5) |
+| 4 | Near-expiry stock | % of units expiring in fewer than 21 days, the units, the stock and the expired units | KPI `NearExpiryStockPct` |
+| 5 | Sales orders on time | % of the sales orders due that shipped complete by the committed day, with on time, due, late and pending counts | KPI `SalesOrdersOnTimePct` |
+| 6 | Call list | The five suppliers to call: trucks past their ETA, late units, days late, baskets waiting and on what | KPI `CallList` (F5) |
+| 7 | Use it or lose it | The five lots the demand plan will not use before their last shipping day | KPI `UseOrLose` (F5) |
+| 8 | Supplier on-time rate | Supplier deliveries on time, deliveries, shipments at risk and the target | KPI `OnTimeDelivery` (F1) |
+| 9 | Naughty or Nice | The five suppliers with the worst on-time rate, with average and P90 delay | KPI `WorstSuppliers` (F1) |
+| 10 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units, lot | KPI `PackFirst`, using the F2 rule |
+| 11 | Fresh by Christmas | Units by expiry bucket: Expired, Under 21 days, 21 to 45 days, Over 45 days | Cube `SleighInventory` |
+| 12 | Revenue by product | Sales order value per gift basket (USD) | SCO cube `SalesOrderLineCube` |
 
 **Status.** Every status KPI shows its state as text (OK, WARNING, CRITICAL, NO DATA) next to a lamp: green for OK,
 light red for WARNING, red for CRITICAL. Limits are settings (see [Configuration](#configuration)):
@@ -300,6 +312,7 @@ light red for WARNING, red for CRITICAL. Limits are settings (see [Configuration
 | Sales orders on time | 95% or more | 85% or more | below 85% |
 | Supplier on-time rate | 90% or more | 80% or more | below 80% |
 | Frost Watch | below the threshold, no open alert | alert open or forecast at or above 70% | current humidity at or above 70% |
+| Will the baskets ship? | every order ready from stock | some orders wait on trucks | some orders cannot be built in time |
 
 **Rules.**
 
@@ -332,7 +345,35 @@ do rs.%Print()
   "Sleigh Board | Holiday supply chain command center".
 - Number formats in scorecards follow the browser language; the KPIs round their values (one decimal for
   percentages) and the scorecard shows them as they are.
+- The layout grid does not scroll, so all twelve widgets share one screen (20 grid rows). Every widget can be
+  maximized from its title bar, and the scorecards scroll inside the widget.
 - Dark mode (optional F4.10) is not delivered yet.
+
+## Monday decisions (F5)
+
+**Sam's question:** what do I do first today, and why?
+
+F5 turns the numbers into actions. It uses three parts of the contest data that F1 to F4 leave aside: the basket
+recipes (`BOM.csv`), the demand plan (`SC_Data.DemandPlan`) and SCO's stock limits (`SC_Data.InventoryThreshold`).
+The warehouse stocks only ingredients (`PART001` to `PART016`); the eight gift baskets (`PROD001` to `PROD008`) are
+built from them.
+
+```bash
+curl -u <user> "http://localhost:52773/crunchco/api/v1/monday"
+```
+
+[`CrunchCo.Monday.Service`](src/CrunchCo/Monday/Service.cls) reads SCO (read only), applies the rules in
+[`CrunchCo.Monday.Planner`](src/CrunchCo/Monday/Planner.cls) and returns one view, also behind four dashboard widgets.
+`GET /monday` takes the same optional `asOf` as the next-lot API and is documented at `/crunchco/api/v1/docs`.
+
+| Part | Rule | Contest data (2026-12-11) |
+| --- | --- | --- |
+| Basket recipes (F5.1) | The installer loads `BOM.csv` with SCO's own `DataLoader.LoadBOM`, which `LoadData` skips; that loader cannot read the contest file as is (BUG-3), so a normalized copy is loaded and the 39 rows are checked | 39 rows, 8 baskets |
+| Will the baskets ship? (F5.2) | Open orders (`Open`, `PartialShip`) committed up to the reference date + 7 days, overdue ones included. Lines go by committed day; each basket line is built whole or not at all, first expired first out, from lots that still have 21 days left on the ship day and from trucks on the road that arrive by then (assumed fresh). **Ready**: stock on hand only. **Waiting**: needs a truck. **At risk**: a part is short; the first short part blocks it | 181 orders, 274 baskets: 130 ready, 51 waiting on Candy Canes (only 70 eligible units on hand), 0 at risk |
+| Call list (F5.3) | Per supplier: trucks still on the road after their ETA and open purchase order lines past the requested date. First the suppliers whose late parts baskets wait on, then the most late units | 6 suppliers, 48 trucks past ETA (up to 7 days); Harvest Hollow Nut Co. first |
+| Reorder (F5.4) | Parts on hand below the SCO minimum. Position = on hand + in transit + open purchase order units not shipped. REORDER (suggest maximum - position) when the position is below the minimum too; COVERED otherwise | 4 parts below the minimum, all covered by what is on the way |
+| Use it or lose it (F5.5) | The demand plan (quantity / days, times the recipe) eats the lots first expired, first out, until each lot's last shipping day (expiry - 21 days). What is left then is at risk. Lots whose last day is after the plan ends are not judged | e.g. 2,774 Milk Chocolate Truffles whose last shipping day is today |
+| Monday to-do (F5.6) | Up to 7 actions: humidity critical, parts that block baskets, suppliers to call, lots to use, parts to reorder; at most 2 of each kind (1 reorder). "Nothing urgent today" when nothing is due | Humidity, two calls, two use-or-lose lots |
 
 ## Interactive API docs for any `%CSP.REST` class (Community Idea)
 
@@ -391,16 +432,22 @@ Swagger UI is Apache-2.0 licensed: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LIC
 
 ## Demo: Sam's Monday morning
 
-1. **Frost Watch** is red: humidity is 74% and the forecast peaks at 83% this afternoon. The SCO issue
+1. **Sam's Monday to-do** answers first: protect the cookies from humidity, call Harvest Hollow Nut Co. and Cocoa
+   Ridge Chocolatiers (trucks up to 7 days past their ETA; 61 baskets in 51 orders wait on their Candy Canes), use
+   2,774 Milk Chocolate Truffles and 410 Honey Roasted Cashews today or lose them.
+2. **Frost Watch** is red: humidity is 74% and the forecast peaks at 83% this afternoon. The SCO issue
    *"Humidity 74% at LOC-WARE-001 (threshold 70%), forecast peak 83%; 5 sensitive products in stock"* is already open
    in Issue Management, listing the cookies and candy canes in stock. Sam moves them to the dry room.
-2. **Near-expiry stock** is CRITICAL: half the stock (49.8%) expires within 21 days. **Fresh by Christmas** shows
-   where: 61,189 units under 21 days, 5,091 already expired.
-3. **Pack first** says which lot to ship next for the products closest to expiry; the same answer comes from the API
+3. **Will the baskets ship?** is WARNING: of the 181 orders due by 2026-12-18, 130 can be built from stock and 51
+   wait on late trucks; none is at risk yet. The **Call list** says whom to chase and for what.
+4. **Near-expiry stock** is CRITICAL: half the stock (49.8%) expires within 21 days. **Use it or lose it** names the
+   lots the forecast will not use in time; **Fresh by Christmas** shows 61,189 units under 21 days and 5,091 already
+   expired.
+5. **Pack first** says which lot to ship next for the products closest to expiry; the same answer comes from the API
    (`GET /crunchco/api/v1/items/{itemId}/next-batch`) for the packing station.
-4. **Sales orders on time** (63.2%) and **Supplier on-time rate** (82.8%, WARNING) show the service level;
-   **Naughty or Nice** names the suppliers to call first: Prairie Crunch Snacks and Golden Oven Bakery.
-5. **Revenue by product** shows which gift baskets matter most this season.
+6. **Sales orders on time** (63.2%) and **Supplier on-time rate** (82.8%, WARNING) show the service level;
+   **Naughty or Nice** names the suppliers with the worst record: Prairie Crunch Snacks and Golden Oven Bakery.
+7. **Revenue by product** shows which gift baskets matter most this season.
 
 Video: *to be added*.
 
@@ -432,8 +479,8 @@ See [docs/DATA_DISCOVERY.md](docs/DATA_DISCOVERY.md) for the SCO data model, the
 taken before coding. Main points so far:
 
 - The app runs in SCO's `SC` namespace, next to the SCO data model, cubes, KPIs and issues.
-- SCO master data is read only. The only writes are the one-time load of the contest and own datasets, the SCO KPI
-  definition and humidity issues.
+- SCO master data is read only. The only writes are the one-time load of the contest and own datasets (including
+  the basket recipes, `BOM.csv`, which SCO's `LoadData` skips), the SCO KPI definition and humidity issues.
 - Every date rule uses the configurable reference date, so results are deterministic.
 - Web applications `/crunchco/api/v1` and `/crunchco/api/example` use IRIS password login. They also allow
   unauthenticated access only so the docs open in a browser; API routes answer 401 without a login. They grant the
@@ -456,8 +503,8 @@ taken before coding. Main points so far:
 | Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data; `./scripts/test.sh` tests it | + |
 | IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
 | Online Demo |  |  |
-| Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. It lets the warehouse team try the next-lot API that tells Sam which lot to pack, from a browser, with no extra tools. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
-| Find a Bug in Supply Chain Orchestrator | [docs/SCO_BUGS.md](docs/SCO_BUGS.md), with steps to reproduce on `supplychainorchestrator-community:2026.1-1.7.3`: **BUG-1** `SalesOrderCube` marks orders shipped on the committed day as Late (1,933 Late instead of 1,145 by day); **BUG-2** `DataLoader` drops `TransportMode` and `LatestCoordinate` from shipment files. Reconfirmed on a clean install on 2026-12-08 | + |
+| Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 and F5 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. It lets the warehouse team try the next-lot API that tells Sam which lot to pack, from a browser, with no extra tools. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
+| Find a Bug in Supply Chain Orchestrator | [docs/SCO_BUGS.md](docs/SCO_BUGS.md), with steps to reproduce on `supplychainorchestrator-community:2026.1-1.7.3`: **BUG-1** `SalesOrderCube` marks orders shipped on the committed day as Late (1,933 Late instead of 1,145 by day); **BUG-2** `DataLoader` drops `TransportMode` and `LatestCoordinate` from shipment files. Reconfirmed on a clean install on 2026-12-08. Also **BUG-3**: `LoadData` skips `BOM.csv`, and `LoadBOM` cannot read the contest file (file name case, header spaces, `NO`/`YES` booleans) yet returns OK with 0 rows | + |
 | Complete the Survey |  |  |
 | First Article on Developer Community |  |  |
 | Second Article on Developer Community |  |  |

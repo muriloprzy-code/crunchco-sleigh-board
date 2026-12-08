@@ -100,6 +100,12 @@ Detalhes, contagens e SQL em `docs/DATA_DISCOVERY.md`; bugs candidatos em `docs/
 | Q16 (Etapa 5) | F4.3: pedido incompleto (`Open`, `PartialShip`) com data prometida já passada é atrasado, mesmo que uma parte tenha saído no prazo |
 | Q17 (Etapa 5) | F4.3: pedido incompleto com data prometida hoje ou depois fica fora do total e aparece à parte como pendente |
 | Q18 (Etapa 5) | F4.1/F4.2: faixas com o limite do F2 (exatamente 21 dias = "21 to 45 days"); o estoque vencido entra no total do `NearExpiryStockPct` e aparece à parte |
+| Q20 (F5) | Horizonte das faltas: pedidos de venda em aberto (`Open`, `PartialShip`) com linhas sem envio e data prometida até referência + `ShortageHorizonDays` (7), incluindo os já atrasados |
+| Q21 (F5) | Disponível = estoque elegível pela regra do F2 (quantidade > 0, validade >= referência + 21 dias). Chegando = remessas em trânsito (status `Shipped`, sem `actualTimeOfArrival`) com `estimatedTimeOfArrival` até o fim do horizonte, supostas frescas (sem validade conhecida). Remessa com ETA já vencida conta a partir da data de referência e é "atrasada" |
+| Q22 (F5) | Alocação das cestas: data prometida, depois pedido e linha. A linha sai na data prometida (ou na referência, se já passou) e usa, em FEFO, só o que já chegou até esse dia e ainda tem 21 dias de validade nesse dia. Cada linha é montada inteira ou não é: PRONTA (só estoque), ESPERANDO (precisa de remessa em trânsito que chega a tempo) ou EM RISCO (falta peça; nada é reservado). O pedido fica com o pior status das linhas; a primeira peça em falta (por id) é a que bloqueia |
+| Q23 (F5) | "Usar ou perder": consumo diário = plano de demanda (quantidade / dias do período) x receita; um lote deixa de servir na data de validade - 21 dias; o que sobra nele nesse dia está em risco |
+| Q24 (F5) | Reposição: elegível + em trânsito + pedido de compra em aberto ainda não enviado abaixo do `quantityLowerThreshold` do SCO; sugestão = `quantityUpperThreshold` - esse total |
+| Q25 (F5) | Lista de ligações, por fornecedor: remessas em trânsito com ETA antes da referência e linhas de pedidos de compra em aberto com entrega solicitada (do cabeçalho; a linha não tem data no dataset) antes da referência e não totalmente enviadas. Primeiro quem tem mais cestas esperando as peças que ele atrasou, depois mais unidades atrasadas. No dataset, nenhuma linha de compra em aberto está atrasada; as 48 remessas com ETA vencida são o sinal real |
 | Q19 (Etapa 5) | F4.7: limites de cor: pedidos em dia OK >= 95%, ATENÇÃO >= 85%; estoque perto do vencimento OK <= 20%, ATENÇÃO <= 35% (configuráveis) |
 
 **Nomes reais (substituem as suposições deste spec)**
@@ -287,7 +293,7 @@ O dataset é de 2026 e a data de referência é fixa; por isso, o modo offline (
 
 **SCO usado:** Cubo Analítico, KPIs de Negócio e Painel de Controle (dashboard do IRIS BI).
 
-**Nome do produto: Sleigh Board** (o "painel do trenó"), com o subtítulo "Holiday supply chain command center" sempre visível no topo do painel. Repositório sugerido: `crunchco-sleigh-board`. O concurso pede um painel, então o produto tem **uma única tela** com **8 widgets**, sem telas de detalhe.
+**Nome do produto: Sleigh Board** (o "painel do trenó"), com o subtítulo "Holiday supply chain command center" sempre visível no topo do painel. Repositório sugerido: `crunchco-sleigh-board`. O concurso pede um painel, então o produto tem **uma única tela** com **8 widgets**, sem telas de detalhe (ampliado para 12 pela F5.8, com a aprovação do autor em 08/12/2026: "a ideia inicial eram 8 mas pode aumentar").
 
 **Layout (de cima para baixo, o mais urgente primeiro)**
 
@@ -313,11 +319,11 @@ O dataset é de 2026 e a data de referência é fixa; por isso, o modo offline (
 | F4.5 | Dashboard publicado automaticamente na instalação e com URL documentada no README | Abre após `docker compose up`, sem passos manuais |
 | F4.6 | Todo título, rótulo e legenda em inglês, com título temático e descrição clara (ver Identidade visual) | Revisão manual |
 | F4.7 | Cada KPI tem meta e cor (verde, âmbar, vermelho) com limites configuráveis, e o estado aparece também como texto | Limites documentados; estado legível sem cor |
-| F4.8 | Tela única com exatamente os 8 widgets da tabela de layout, na ordem indicada | Contagem e ordem conferidas na revisão |
+| F4.8 | Tela única com exatamente os 8 widgets da tabela de layout, na ordem indicada (12 com a F5.8) | Contagem e ordem conferidas na revisão |
 | F4.9 | Paleta da Identidade visual aplicada ao dashboard | Revisão visual; limitações do IRIS BI registradas no README |
 | F4.10 | **Opcional, só depois de todo o restante da Etapa 5:** modo escuro com botão para alternar. Caminho 1: tema nativo do IRIS BI, se a Fase 0 mostrar que existe. Caminho 2: página HTML simples servida pelo IRIS que embute o dashboard e troca o tema por CSS (sem React). Caminho 3: segundo dashboard escuro com link "Switch to dark mode". Paleta escura sugerida: fundo `#0F1F18`, cartões `#16291F`, texto `#F2EFE6`, com estados mais claros e a mesma regra de acessibilidade. Não usar React nem outro framework de frontend | Botão alterna sem perder dados nem estado; se nenhum caminho for viável, registrar no README e não entregar |
 
-**Regra de design:** no máximo 8 widgets; se um número não muda uma decisão de Sam, não entra.
+**Regra de design:** no máximo 8 widgets (12 com a F5.8); se um número não muda uma decisão de Sam, não entra.
 
 ### Identidade visual (tema Natal)
 
@@ -340,6 +346,21 @@ O dataset é de 2026 e a data de referência é fixa; por isso, o modo offline (
 1. O que Sam vê (títulos de widget, subtítulo, README) usa o tema natalino, sempre com uma descrição clara ao lado.
 2. O código não tem tema: identificadores em inglês técnico (`OnTimeDelivery`, `NearExpiryStockPct`, `SalesOrdersOnTimePct`, `WarehouseHumidity`).
 3. **Pendência para a Fase 0:** confirmar quanto o IRIS BI permite personalizar cores, fundo, títulos de widget e tema escuro; se algo da paleta não for possível, registrar a limitação no README e usar a alternativa mais próxima.
+
+## 9b. F5: Decisões de segunda-feira (adição aprovada em 08/12/2026)
+
+**Objetivo.** Transformar os números do painel em ações: o que falta para montar as cestas da semana, para quem ligar, o que repor, o que vai estragar e, no topo, a lista do dia. Usa dados do dataset que F1 a F4 não usam: receita das cestas (`BOM`), plano de demanda (`DemandPlan`) e limites de estoque (`InventoryThreshold`). O armazém só guarda ingredientes (`PART001` a `PART016`); as cestas (`PROD001` a `PROD008`) são montadas pela receita.
+
+| ID | Requisito | Critério de aceite |
+| --- | --- | --- |
+| F5.1 | O instalador carrega `BOM.csv` com o loader do próprio SCO (`DataLoader.LoadBOM`), que o `LoadData` não chama (BUG-3) | `SC_Data.BOM` com 39 linhas; idempotente |
+| F5.2 | Faltas da semana: por ingrediente, necessidade das cestas a enviar no horizonte, disponível, chegando e falta; pedidos e cestas em risco e a peça que bloqueia **[Q20 a Q22]** | Necessidade e disponível conferem com SQL de referência; pedidos ok + em risco = pedidos no horizonte; alocação testada com casos pequenos |
+| F5.3 | Lista de ligações: fornecedores com linhas de compra atrasadas, unidades faltando, dias de atraso e se travam cestas **[Q25]** | Confere com SQL de referência; ordem: trava cestas, depois unidades |
+| F5.4 | Reposição: ingredientes abaixo do mínimo do SCO, com quantidade sugerida **[Q24]** | Confere com SQL de referência |
+| F5.5 | "Usar ou perder": lotes elegíveis que a demanda prevista não consome antes do limite de envio **[Q23]** | Simulação testada com casos pequenos; total coerente com o estoque |
+| F5.6 | Lista do dia (Sam's Monday to-do): até 7 ações em ordem (umidade crítica, faltas, ligações, usar ou perder, reposição), no máximo 2 de cada tipo (1 de reposição) para um tipo não ocupar a lista toda; cada uma com o motivo em números; "Nothing urgent" quando não há nada | Ordem, limites e conteúdo testados; texto sempre com números |
+| F5.7 | API `GET /crunchco/api/v1/monday`: a lista do dia e o resumo das faltas em JSON, documentada no `/docs` | Testes HTTP |
+| F5.8 | Painel: novos widgets "Sam's Monday to-do" (primeiro), "Will the baskets ship?", "Call list" e "Use it or lose it", com títulos temáticos e descrição | Ordem conferida em teste; total de widgets atualizado |
 
 ## 10. Plano de implementação
 
@@ -495,6 +516,20 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 - Instalação do zero conferida com `git clone` do repositório e `docker compose up -d --build`, seguindo só o README: 92 testes passando.
 - Ideia DPI-I-767 reconferida em 07/12/2026: continua "Community Opportunity".
 - Ficam com o autor: criar o repositório público e enviar o código, publicar o pacote no registro IPM, cadastrar no Open Exchange, link do perfil da Developer Community no README e o congelamento até 20/12.
+
+### Etapa 6b: F5 (decisões de segunda-feira)
+
+**Pedido (08/12/2026):** "pode implementar tudo o que você acha importante e que pode me ajudar a vencer o concurso, a ideia inicial eram 8 mas pode aumentar."
+
+- [x] F5.1 a F5.8 com testes e SQL de referência (29 testes em `CrunchCo.Test.F5`; suíte com 121 métodos)
+- [x] Painel com os novos widgets (12 no total, grade de 20 linhas: o IRIS BI não rola a grade); README atualizado
+- [x] Rebuild limpo e rodada de testes
+
+**Notas da Etapa 6b (08/12/2026)**
+
+- O `LoadBOM` do SCO também falha com o arquivo do concurso (nome em minúsculas, cabeçalho sem espaços, `NO`/`YES` em campo booleano) e devolve OK mesmo sem carregar nada: BUG-3 ampliado em `docs/SCO_BUGS.md`. O instalador carrega uma cópia normalizada com o próprio `LoadBOM` e confere as 39 linhas.
+- Números na referência 2026-12-11: 181 pedidos no horizonte (274 cestas): 130 prontos, 51 esperando remessas atrasadas de Candy Canes (só 70 unidades elegíveis em estoque), 0 em risco. Seis fornecedores com 48 remessas de ETA vencida (até 7 dias). 35 lotes que o plano de demanda não consome a tempo (ex.: 2.774 Milk Chocolate Truffles com último dia de envio hoje). Quatro peças abaixo do mínimo do SCO, todas cobertas pelo que está a caminho.
+- Nova configuração: `ShortageHorizonDays` (7) e `MondayActionLimit` (7).
 
 ### Etapa 7: Sem código (votação)
 

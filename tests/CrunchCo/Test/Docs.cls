@@ -41,7 +41,7 @@ Method TestSpecListsEveryF2Route()
 	set spec = ##class(CrunchCo.REST.OpenAPI).Build("CrunchCo.Batch.API", ..#API)
 	// Every Route in the UrlMap is a path + verb in the spec, and nothing else.
 	set routes = ..Routes("CrunchCo.Batch.API")
-	do $$$AssertEquals($listlength(routes), 1, "The F2 API has one route")
+	do $$$AssertEquals($listlength(routes), 2, "The API has two routes: F2 next-batch and F5 monday")
 	set count = 0, iter = spec.paths.%GetIterator()
 	while iter.%GetNext(.path, .item) {
 		set verbs = item.%GetIterator()

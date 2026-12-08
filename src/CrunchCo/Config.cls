@@ -56,8 +56,14 @@ Parameter NearExpiryWarningPct = 20;
 /// Near-expiry stock (%) up to which the status is WARNING; above it: CRITICAL.
 Parameter NearExpiryCriticalPct = 35;
 
+/// F5: days after the reference date whose committed sales orders count for "will the baskets ship?" (decision Q20).
+Parameter ShortageHorizonDays = 7;
+
+/// F5.6: most actions in Sam's Monday to-do.
+Parameter MondayActionLimit = 7;
+
 /// Every known setting, in display order.
-Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds,DefaultLatitude,DefaultLongitude,SensitiveProducts,SalesOnTimeTarget,SalesOnTimeWarningFloor,NearExpiryWarningPct,NearExpiryCriticalPct";
+Parameter KEYS = "ReferenceDate,ExpiryWindowDays,HumidityThreshold,OnTimeTarget,OnTimeWarningFloor,WarehouseLocationId,HumiditySourceMode,HumidityPollSeconds,DefaultLatitude,DefaultLongitude,SensitiveProducts,SalesOnTimeTarget,SalesOnTimeWarningFloor,NearExpiryWarningPct,NearExpiryCriticalPct,ShortageHorizonDays,MondayActionLimit";
 
 /// Current value of a setting: the stored value, or its default.
 ClassMethod Get(key As %String) As %String
@@ -165,6 +171,8 @@ ClassMethod Validate(key As %String, ByRef value As %String) As %Status [ Privat
 	set range("NearExpiryWarningPct") = "0^100"
 	set range("NearExpiryCriticalPct") = "0^100"
 	set range("DefaultLongitude") = "-180^180"
+	set range("ShortageHorizonDays") = "1^60"
+	set range("MondayActionLimit") = "1^20"
 	quit:'$isvalidnum(value) ..Error("CONFIG_INVALID_NUMBER", key_" must be a number, got '"_value_"'")
 	set value = +value
 	set min = $piece(range(key), "^", 1), max = $piece(range(key), "^", 2)
