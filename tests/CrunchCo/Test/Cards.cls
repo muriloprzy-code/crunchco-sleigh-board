@@ -45,6 +45,9 @@ Method TestToDoMatchesMondayView()
 	do $$$AssertTrue(n > 0, "The Monday view has actions")
 	set first = view.actions.%Get(0)
 	do $$$AssertTrue($find(html, "<span class=""rank"">1</span>") < $find(html, $zconvert(first.title, "O", "HTML")), "Ranked first action comes first")
+	do $$$AssertTrue($find(html, "<div class=""lead") < $find(html, $zconvert(first.title, "O", "HTML")), "The first action is the headline")
+	do $$$AssertTrue($find(html, "Do first") > 0, "The headline says what to do first")
+	do $$$AssertTrue(html [ ("Reference date <span class=""num"">"_$zdate(##class(CrunchCo.Config).ReferenceDate(), 3)_"<"), "The to-do names the reference date")
 }
 
 Method TestTilesMatchKPIs()
@@ -91,18 +94,21 @@ Method TestListsShowTheirRows()
 	do $$$AssertTrue(..Card("PackFirst") [ $list(pack, 1), "Pack first shows the next lot")
 }
 
-/// The two charts are bar cards: every row of the KPI is a labelled bar with its value, widths relative to the
-/// largest; the expiry buckets are colored from red (expired) to green (fresh).
+/// Fresh by Christmas is one stacked bar of the expiry buckets, red (expired) to green (fresh), with a legend of
+/// units and shares; Revenue is one labelled bar per basket, widths relative to the largest.
 Method TestChartsShowEveryBar()
 {
 	set fresh = ..Card("FreshByChristmas"), revenue = ..Card("RevenueByProduct")
-	do $$$AssertEquals($length(fresh, "<li><span class=""label""") - 1, 4, "Four expiry buckets")
+	do $$$AssertEquals($length(fresh, "<span class=""seg b") - 1, 4, "Four expiry segments in one bar")
+	do $$$AssertEquals($length(fresh, "<li><span class=""dot") - 1, 4, "Four legend rows")
 	do $$$AssertEquals($length(revenue, "<li><span class=""label""") - 1, 8, "Eight gift baskets")
 	for bucket = "Expired", "Under 21 days", "21 to 45 days", "Over 45 days" {
 		do $$$AssertTrue(fresh [ (">"_bucket_"</span>"), "Bucket "_bucket_" labelled")
 	}
 	do $$$AssertTrue(fresh [ ">61,189<", "Under 21 days: 61,189 units")
-	do $$$AssertTrue(fresh [ "fill b1" && (fresh [ "fill b4"), "Buckets colored from expired to fresh")
+	do $$$AssertTrue(fresh [ ">49.8%<", "Under 21 days: 49.8% of the stock, as the near-expiry tile")
+	do $$$AssertTrue(fresh [ ">122,783 units in stock<", "Total stock")
+	do $$$AssertTrue((fresh [ "seg b1") && (fresh [ "seg b4"), "Buckets colored from expired to fresh")
 	do $$$AssertTrue(revenue [ "width:100.0%", "The largest basket fills the bar")
 	do $$$AssertTrue(revenue [ ">$79,641<", "Revenue of the first basket in dollars")
 }
@@ -112,6 +118,32 @@ Method TestListRowsAreOneLine()
 {
 	for kpi = "CallList", "UseOrLose", "PackFirst", "WorstSuppliers" {
 		do $$$AssertTrue(..Card(kpi) '[ "<small>", kpi_" rows have no second line")
+	}
+}
+
+/// Ids meant for systems (SCO issue ids, lot ids) are not shown as text; they stay in the tooltips.
+Method TestNoIdsShown()
+{
+	set text = ""
+	for kpi = "MondayToDo", "UseOrLose", "PackFirst" {
+		set html = ..Card(kpi), shown = ""
+		// Keep only the text between tags, outside attributes.
+		for i = 2:1:$length(html, ">") { set shown = shown_$piece($piece(html, ">", i), "<", 1) }
+		do $$$AssertNotTrue($match(shown, "(?s).*[0-9a-f]{8}-[0-9a-f]{4}-.*"), kpi_" shows no lot id")
+		do $$$AssertTrue(shown '[ "SCO issue", kpi_" shows no SCO issue id")
+	}
+	set todo = ..Card("MondayToDo")
+	do $$$AssertTrue((todo [ "title=""Warehouse humidity") && (todo [ "SCO issue"), "The full reason is in the to-do tooltip")
+	do $$$AssertTrue(..Card("PackFirst") [ ", lot ", "Pack first keeps the lot in the row tooltip")
+}
+
+/// The two on-time rates show a meter: the rate as a bar, the target as a mark.
+Method TestRatesShowTarget()
+{
+	for kpi = "OnTimeDelivery", "SalesOrdersOnTimePct" {
+		set html = ..Card(kpi), target = $listget(..KPI(kpi, $lb("Target")), 1)
+		do $$$AssertTrue(html [ "<div class=""meter""", kpi_" has a meter")
+		do $$$AssertTrue(html [ ("class=""mark"" style=""left:"_$justify(target, 0, 1)_"%"""), kpi_" target mark at "_target_"%")
 	}
 }
 

@@ -325,7 +325,7 @@ Method TestShortLinkOpensTheDashboard()
 	do $$$AssertEquals($select($isobject(response): response.StatusCode, 1: ""), 200, "Short link answers")
 	if $isobject(response) {
 		set page = response.Data.Read(500000)
-		set viewer = ##class(CrunchCo.Dashboard.SleighBoard).ViewerPath()
+		set viewer = $zconvert(##class(CrunchCo.Dashboard.SleighBoard).ViewerPath(), "O", "HTML")
 		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_viewer_""""), "Short link forwards to the dashboard")
 		do $$$AssertTrue(page [ ("href="""_viewer_""""), "Short link also offers a plain link")
 		do $$$AssertTrue(page '[ "<script", "Short link needs no JavaScript")
@@ -333,13 +333,23 @@ Method TestShortLinkOpensTheDashboard()
 	do client.Close()
 }
 
+/// The dashboard opens without the portal header, read only.
+Method TestViewerOpensEmbedded()
+{
+	set path = ##class(CrunchCo.Dashboard.SleighBoard).ViewerPath()
+	for option = "EMBED=1", "NOMODIFY=1", "RESIZE=0", "WORKLISTS=0" {
+		do $$$AssertTrue(path [ ("&"_option), "Viewer option "_option)
+	}
+}
+
 Method TestPaletteApplied()
 {
 	set dashboard = ..Dashboard()
 	quit:'$isobject(dashboard)
-	do $$$AssertEquals($zconvert(dashboard.backgroundColor, "U"), "#F6F4EE", "Snow background")
-	do $$$AssertEquals($zconvert(dashboard.titleBarColor, "U"), "#14452F", "Pine green title bars")
-	do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#E4E0D5", "Soft card borders")
+	do $$$AssertEquals($zconvert(dashboard.backgroundColor, "U"), "#F3F5F4", "Light gray background")
+	do $$$AssertEquals($zconvert(dashboard.titleBarColor, "U"), "#FFFFFF", "White title bars")
+	do $$$AssertEquals($zconvert(dashboard.titleBarTextColor, "U"), "#1F2A24", "Dark title text")
+	do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#E3E7E5", "Soft card borders")
 	for i = 1:1:dashboard.widgets.Count() {
 		set w = dashboard.widgets.GetAt(i)
 		do $$$AssertEquals($zconvert(w.backgroundColor, "U"), "#FFFFFF", "Widget "_i_" is a white card")

@@ -311,11 +311,15 @@ Log in with any IRIS user of the `SC` namespace. The web application `/csp/sleig
 `CrunchCo_Dashboard`, created by the installer: use of the IRIS BI portal and `SELECT` on the SCO tables, nothing more.
 
 One screen, twelve widgets, most urgent first: Sam's Monday to-do on the left, the five status tiles on the right,
-then the lists and two bar charts. Each title says the theme and what it shows. Every widget is an IRIS BI portlet
+then the lists and two charts. The short link opens the viewer embedded (`EMBED=1`, read only, no portal header), in a
+light style: white cards and title bars on a light gray background, numbers in a monospaced font. The to-do opens with
+the first action as a headline ("Do first") and names the reference date. Each title says the theme and what it shows. Every widget is an IRIS BI portlet
 ([`CrunchCo.Dashboard.CardPortlet`](src/CrunchCo/Dashboard/CardPortlet.cls)) that draws its widget's KPI as a
 readable card ([`CrunchCo.Dashboard.Card`](src/CrunchCo/Dashboard/Card.cls)): the tiles show the value large with
-the status written out next to its color, each list row is one line (hover a row for the full name or lot), and the
-bars are labelled with their values. Text sizes follow the window height, so the whole screen also fits a short
+the status written out next to its color, the two on-time rates add a bar with a mark at the target, each list row
+is one line, Fresh by Christmas is one stacked bar (expired red to fresh green) with units and shares, and the revenue
+bars are labelled with their values. Ids meant for systems (lot ids, SCO issue ids) are not
+shown as text: hover a row or a to-do reason to see them. Text sizes follow the window height, so the whole screen also fits a short
 window or a zoomed browser.
 
 | # | Widget | Shows | Source |
@@ -328,9 +332,9 @@ window or a zoomed browser.
 | 6 | Supplier on-time rate | Supplier deliveries on time, deliveries and the target | KPI `OnTimeDelivery` (F1) |
 | 7 | Call list | The suppliers to call: trucks past their ETA, late units, days late, baskets waiting and on what | KPI `CallList` (F5) |
 | 8 | Use it or lose it | The lots the demand plan will not use before their last shipping day | KPI `UseOrLose` (F5) |
-| 9 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units, lot | KPI `PackFirst`, using the F2 rule |
+| 9 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units (lot id in the tooltip) | KPI `PackFirst`, using the F2 rule |
 | 10 | Naughty or Nice | The five suppliers with the worst on-time rate, with average delay and status | KPI `WorstSuppliers` (F1) |
-| 11 | Fresh by Christmas | Units by expiry bucket: Expired, Under 21 days, 21 to 45 days, Over 45 days | Cube `SleighInventory` |
+| 11 | Fresh by Christmas | One stacked bar of the units by expiry bucket (Expired, Under 21 days, 21 to 45 days, Over 45 days), with units and % of the stock | Cube `SleighInventory` |
 | 12 | Revenue by product | Sales order value per gift basket (USD) | SCO cube `SalesOrderLineCube` |
 
 **SCO Business KPIs.** Besides `OnTimeDelivery` (F1), the installer registers three dashboard measures in SCO's own

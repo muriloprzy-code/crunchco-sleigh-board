@@ -15,14 +15,14 @@ ClassMethod Html(kpi As %String) As %String
 			"WarehouseHumidity": ..Humidity(.rows),
 			"BasketsShip": ..Tile(.rows, "Orders", "#,#", "", ..Num(.rows, "Ready")_" ready, "_..Num(.rows, "Waiting")_" waiting on trucks, "_..Num(.rows, "AtRisk")_" at risk"),
 			"NearExpiryStockPct": ..Tile(.rows, "NearExpiryPct", "#.0", "%", ..Num(.rows, "NearExpiryQuantity")_" of "_..Num(.rows, "TotalQuantity")_" units expire in 21 days"),
-			"SalesOrdersOnTimePct": ..Tile(.rows, "OnTimePct", "#.0", "%", ..Num(.rows, "LateSalesOrders")_" late of "_..Num(.rows, "TotalDue")_" due; target "_$get(rows(1, "Target"))_"%"),
-			"OnTimeDelivery": ..Tile(.rows, "OnTimeRate", "#.0", "%", ..Num(.rows, "OnTimeDeliveries")_" of "_..Num(.rows, "TotalDeliveries")_" on time; target "_$get(rows(1, "Target"))_"%"),
+			"SalesOrdersOnTimePct": ..Tile(.rows, "OnTimePct", "#.0", "%", ..Num(.rows, "LateSalesOrders")_" late of "_..Num(.rows, "TotalDue")_" due; target "_$get(rows(1, "Target"))_"%", $get(rows(1, "Target"))),
+			"OnTimeDelivery": ..Tile(.rows, "OnTimeRate", "#.0", "%", ..Num(.rows, "OnTimeDeliveries")_" of "_..Num(.rows, "TotalDeliveries")_" on time; target "_$get(rows(1, "Target"))_"%", $get(rows(1, "Target"))),
 			"CallList": ..CallList(.rows),
 			"UseOrLose": ..UseOrLose(.rows),
 			"PackFirst": ..PackFirst(.rows),
 			"WorstSuppliers": ..Suppliers(.rows),
-			"FreshByChristmas": ..Bars(.rows, "Quantity", "", 1),
-			"RevenueByProduct": ..Bars(.rows, "Revenue", "$", 0),
+			"FreshByChristmas": ..Stack(.rows, "Quantity"),
+			"RevenueByProduct": ..Bars(.rows, "Revenue", "$"),
 			: "")
 	} catch {
 		set html = ""
@@ -31,17 +31,35 @@ ClassMethod Html(kpi As %String) As %String
 	quit "<div class=""sb-card sb-tile none""><p class=""value"">n/a</p><p class=""detail"">Not available right now</p><span class=""badge"">NO DATA</span></div>"
 }
 
+/// The first action is the headline (what to do first, and why); the others follow as a ranked list.
 ClassMethod ToDo(ByRef rows) As %String [ Private ]
 {
 	quit:'$get(rows) ""
-	set html = "<div class=""sb-card sb-todo""><ol class=""actions"">"
-	for i = 1:1:rows {
+	set type = $zconvert($get(rows(1, "Type")), "L"), why = $get(rows(1, "Why"))
+	set html = "<div class=""sb-card sb-todo""><p class=""brand""><b>Sleigh Board</b><span>Reference date <span class=""num"">"_$zdate(##class(CrunchCo.Config).ReferenceDate(), 3)_"</span></span></p>"
+	set html = html_"<div class=""lead "_..H(type)_"""><p class=""kicker""><span class=""rank"">"_..H(rows(1))_"</span>Do first"
+		_"<span class=""tag"">"_..H($replace(type, "_", " "))_"</span></p>"
+		_"<strong>"_..H($get(rows(1, "Action")))_"</strong><p class=""why"" title="""_..H(why)_""">"_..H(..Readable(why))_"</p></div>"
+	set html = html_"<ol class=""actions"">"
+	for i = 2:1:rows {
 		set type = $zconvert($get(rows(i, "Type")), "L")
 		set html = html_"<li class=""action "_..H(type)_"""><span class=""rank"">"_..H(rows(i))_"</span><div>"
-			_"<strong>"_..H($get(rows(i, "Action")))_"</strong><p>"_..H($get(rows(i, "Why")))_"</p></div>"
+			_"<strong>"_..H($get(rows(i, "Action")))_"</strong><p title="""_..H($get(rows(i, "Why")))_""">"_..H(..Readable($get(rows(i, "Why"))))_"</p></div>"
 			_"<span class=""tag"">"_..H($replace(type, "_", " "))_"</span></li>"
 	}
 	quit html_"</ol></div>"
+}
+
+/// The reason of a to-do item without the ids meant for systems (SCO issue ids, lot ids): those stay in the tooltip.
+ClassMethod Readable(why As %String) As %String
+{
+	set out = ""
+	for i = 1:1:$length(why, "; ") {
+		set part = $piece(why, "; ", i)
+		continue:(part [ "SCO issue ")||($extract(part, 1, 4) = "lot ")
+		set out = out_$select(out = "": "", 1: "; ")_part
+	}
+	quit out
 }
 
 ClassMethod Humidity(ByRef rows) As %String [ Private ]
@@ -53,20 +71,30 @@ ClassMethod Humidity(ByRef rows) As %String [ Private ]
 }
 
 /// A status tile: value of the first row, formatted, with a detail line.
-ClassMethod Tile(ByRef rows, prop As %String, format As %String, suffix As %String, detail As %String) As %String [ Private ]
+/// A rate with a target also gets a meter: the rate as a bar and the target as a mark.
+ClassMethod Tile(ByRef rows, prop As %String, format As %String, suffix As %String, detail As %String, target As %String = "") As %String [ Private ]
 {
 	quit:'$get(rows) ""
-	set value = $get(rows(1, prop))
-	quit:value="" ""
-	set value = $case(format, "#.0": $fnumber(value, ",", 1), : $fnumber(value, ","))_suffix
-	quit ..TileHtml(value, detail, $get(rows(1, "Status")), "")
+	set raw = $get(rows(1, prop))
+	quit:raw="" ""
+	set value = $case(format, "#.0": $fnumber(raw, ",", 1), : $fnumber(raw, ","))_suffix
+	set meter = ""
+	set:target'="" meter = "<div class=""meter"" title=""target "_..H(target)_"%""><span class=""fill"" style=""width:"_..Pct(raw)_"%""></span><span class=""mark"" style=""left:"_..Pct(target)_"%""></span></div>"
+	quit ..TileHtml(value, detail, $get(rows(1, "Status")), "", meter)
 }
 
-ClassMethod TileHtml(value As %String, detail As %String, status As %String, note As %String) As %String [ Private ]
+/// A percentage kept between 0 and 100, for a CSS width.
+ClassMethod Pct(value) As %String [ Private ]
+{
+	set value = +value
+	quit $justify($select(value < 0: 0, value > 100: 100, 1: value), 0, 1)
+}
+
+ClassMethod TileHtml(value As %String, detail As %String, status As %String, note As %String, meter As %String = "") As %String [ Private ]
 {
 	quit:status="" ""
 	quit "<div class=""sb-card sb-tile "_..StatusClass(status)_"""><div class=""row""><p class=""value"">"_..H(value)_"</p>"
-		_"<span class=""badge"">"_..H(status)_"</span></div>"
+		_"<span class=""badge"">"_..H(status)_"</span></div>"_meter
 		_"<p class=""detail"" title="""_..H(detail_$select(note = "": "", 1: "; "_note))_""">"_..H(detail)_"</p></div>"
 }
 
@@ -94,14 +122,14 @@ ClassMethod UseOrLose(ByRef rows) As %String [ Private ]
 	quit html_"</tbody></table></div>"
 }
 
-/// The lot to pack is the point of this list: its id is shown short, in full in the tooltip.
+/// The next lot to pack, by product and expiry date; the lot id is in the row tooltip.
 ClassMethod PackFirst(ByRef rows) As %String [ Private ]
 {
 	quit:'$get(rows) ""
-	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Product</th><th>Lot</th><th>Expires</th><th class=""n"">Days</th><th class=""n"">Units</th></tr></thead><tbody>"
+	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Product</th><th>Expires</th><th class=""n"">Days</th><th class=""n"">Units</th></tr></thead><tbody>"
 	for i = 1:1:rows {
 		set lot = $get(rows(i, "Lot"))
-		set html = html_"<tr><td class=""name"" title="""_..H(rows(i))_""">"_..H(rows(i))_"</td><td class=""lot"" title=""lot "_..H(lot)_""">"_..H($extract(lot, 1, 8))_"</td>"
+		set html = html_"<tr title="""_..H(rows(i)_", lot "_lot)_"""><td class=""name"">"_..H(rows(i))_"</td>"
 			_"<td class=""d"">"_..H($get(rows(i, "Expires")))_"</td><td class=""n"">"_..H($get(rows(i, "DaysLeft")))_"</td><td class=""n"">"_$fnumber($get(rows(i, "Quantity")), ",")_"</td></tr>"
 	}
 	quit html_"</tbody></table></div>"
@@ -119,9 +147,26 @@ ClassMethod Suppliers(ByRef rows) As %String [ Private ]
 	quit html_"</tbody></table></div>"
 }
 
-/// Horizontal bars, one per row, widths relative to the largest value. Expiry buckets are colored in order
-/// (b1 expired red to b4 fresh green); other bars are pine green.
-ClassMethod Bars(ByRef rows, prop As %String, prefix As %String, buckets As %Boolean) As %String [ Private ]
+/// One stacked bar of the expiry buckets (expired red to fresh green), with a legend of units and shares.
+ClassMethod Stack(ByRef rows, prop As %String) As %String [ Private ]
+{
+	quit:'$get(rows) ""
+	set total = 0
+	for i = 1:1:rows { set total = total + $get(rows(i, prop)) }
+	quit:total'>0 ""
+	set bar = "", legend = ""
+	for i = 1:1:rows {
+		set value = +$get(rows(i, prop)), pct = $justify(value / total * 100, 0, 1)
+		set bar = bar_"<span class=""seg b"_i_""" style=""width:"_pct_"%"" title="""_..H(rows(i))_": "_$fnumber(value, ",")_" units"""_"></span>"
+		set legend = legend_"<li><span class=""dot b"_i_"""></span><span class=""label"">"_..H(rows(i))_"</span>"
+			_"<span class=""amount"">"_$fnumber(value, ",")_"</span><span class=""pct"">"_pct_"%</span></li>"
+	}
+	quit "<div class=""sb-card sb-stack""><div class=""stackbar"">"_bar_"</div><ul class=""legend"">"_legend_"</ul>"
+		_"<p class=""total"">"_$fnumber(total, ",")_" units in stock</p></div>"
+}
+
+/// Horizontal bars, one per row, widths relative to the largest value.
+ClassMethod Bars(ByRef rows, prop As %String, prefix As %String) As %String [ Private ]
 {
 	quit:'$get(rows) ""
 	set max = 0
@@ -131,7 +176,7 @@ ClassMethod Bars(ByRef rows, prop As %String, prefix As %String, buckets As %Boo
 		set value = +$get(rows(i, prop))
 		set pct = $select(max > 0: $justify(value / max * 100, 0, 1), 1: 0)
 		set html = html_"<li><span class=""label"" title="""_..H(rows(i))_""">"_..H(rows(i))_"</span>"
-			_"<span class=""track""><span class=""fill"_$select(buckets: " b"_i, 1: "")_""" style=""width:"_pct_"%""></span></span>"
+			_"<span class=""track""><span class=""fill"" style=""width:"_pct_"%""></span></span>"
 			_"<span class=""amount"">"_prefix_$fnumber(value, ",", 0)_"</span></li>"
 	}
 	quit html_"</ul></div>"
