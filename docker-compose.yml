@@ -12,6 +12,13 @@ services:
     depends_on:
       - weather-mock
     restart: unless-stopped
+    # Declared here because the arm64 SCO image (Apple silicon, ARM servers) ships without one.
+    healthcheck:
+      test: ["CMD", "/irisHealth.sh"]
+      interval: 60s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
 
   # Humidity source for F3: an Open-Meteo stand-in outside IRIS (static JSON, no code, no internet, no API key).
   # Sleigh Board polls it at http://weather-mock/v1/forecast. Switch to the real Open-Meteo with

@@ -18,7 +18,8 @@ to choose a new password at the first login, see [First login](#first-login)):
 
 | What | Where |
 | --- | --- |
-| Sleigh Board dashboard | <http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard> |
+| **Sam's Monday page (start here)** | <http://localhost:52773/csp/sleighboard/index.html> |
+| Sleigh Board dashboard (IRIS BI) | <http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard> |
 | Next-lot and Monday to-do API, interactive docs | <http://localhost:52773/crunchco/api/v1/docs> |
 | Humidity alert (SCO issue) | SCO Issue Management, or the Frost Watch widget on the dashboard |
 | Management Portal (`SC` namespace) | <http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC> |
@@ -47,7 +48,9 @@ and interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767).
   for the weather stand-in (Docker Hub) and the pinned IPM release (GitHub). The running app needs no internet.
 - Free ports 52773 (web) and 1972 (superserver), or other ports set with `SB_WEB_PORT` / `SB_SUPERSERVER_PORT`.
 
-**Platforms.** Built and tested on Windows 11 with Docker Desktop (shell commands in Git Bash or PowerShell). On Linux
+**Platforms.** Built and tested on Windows 11 with Docker Desktop (x86-64; shell commands in Git Bash or PowerShell)
+and on an ARM64 Ubuntu 24.04 server with 1 CPU core and 6 GB of RAM (the online demo). The SCO image exists for both
+architectures, so Apple silicon Macs work too. On a single core the first build takes about 10 minutes. On Linux
 and macOS the same commands work. No `sudo` is needed if your user can run `docker` (on Linux, membership of the
 `docker` group); otherwise prefix the `docker compose` commands with `sudo`. The stack uses no bind mounts or volumes:
 the app and the data are inside the image, so there is no host folder to create or `chown` before the first start.
@@ -301,16 +304,20 @@ shows today's real humidity.
 
 **Sam's question:** on Monday morning, what needs me first?
 
-One IRIS BI dashboard, `Sleigh Board/Sleigh Board.dashboard`, published by the installer (it lives in code, in
-[`CrunchCo.Dashboard.SleighBoard`](src/CrunchCo/Dashboard/SleighBoard.cls), and is imported when the class compiles).
-Open it at:
+Two IRIS BI dashboards in the folder `Sleigh Board`, published by the installer (they live in code, in
+[`CrunchCo.Dashboard.SleighBoard`](src/CrunchCo/Dashboard/SleighBoard.cls), and are imported when the class
+compiles):
 
-<http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard>
+- **Sleigh Board**, Sam's Monday morning on one screen:
+  <http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard>.
+- **Sleigh Board Details**, the supplier rates, the pack list and two charts. The button *More: suppliers, pack list,
+  charts* on the to-do opens it, and *Back to Monday* leads back.
 
 Log in with any IRIS user of the `SC` namespace. The web application `/csp/sleighboard` grants the role
 `CrunchCo_Dashboard`, created by the installer: use of the IRIS BI portal and `SELECT` on the SCO tables, nothing more.
 
-Twelve widgets on one screen, most urgent first; each title says the theme and what it shows:
+Twelve widgets, most urgent first: 1 to 7 on the main dashboard, 8 to 12 on the details dashboard. Each title says
+the theme and what it shows:
 
 | # | Widget | Shows | Source |
 | --- | --- | --- | --- |
@@ -379,8 +386,12 @@ do rs.%Print()
   "Sleigh Board | Holiday supply chain command center".
 - Number formats in scorecards follow the browser language; the KPIs round their values (one decimal for
   percentages) and the scorecard shows them as they are.
-- The layout grid does not scroll, so all twelve widgets share one screen (20 grid rows). Every widget can be
-  maximized from its title bar, and the scorecards scroll inside the widget.
+- The layout grid does not scroll and fills the browser window. With twelve widgets on one 20-row grid, a laptop
+  window left some widgets showing only their header, so the widgets are split over two dashboards of 12 rows each:
+  every widget shows its rows in a browser window 800 pixels high. Every widget can also be maximized from its title bar, and the
+  scorecards scroll inside the widget.
+- IRIS serves no page at the bare application root (`/csp/sleighboard/`), so the short link names `index.html`
+  (a static page that forwards to [Sam's Monday page](#sams-monday-page)).
 - Dark mode (optional F4.10) is not delivered yet.
 
 ## Monday decisions (F5)
@@ -408,6 +419,22 @@ curl -u <user> "http://localhost:52773/crunchco/api/v1/monday"
 | Reorder (F5.4) | Parts on hand below the SCO minimum. Position = on hand + in transit + open purchase order units not shipped. REORDER (suggest maximum - position) when the position is below the minimum too; COVERED otherwise | 4 parts below the minimum, all covered by what is on the way |
 | Use it or lose it (F5.5) | The demand plan (quantity / days, times the recipe) eats the lots first expired, first out, until each lot's last shipping day (expiry - 21 days). What is left then is at risk. Lots whose last day is after the plan ends are not judged | e.g. 2,774 Milk Chocolate Truffles whose last shipping day is today |
 | Monday to-do (F5.6) | Up to 7 actions: humidity critical, parts that block baskets, suppliers to call, lots to use, parts to reorder; at most 2 of each kind (1 reorder). "Nothing urgent today" when nothing is due | Humidity, two calls, two use-or-lose lots |
+
+### Sam's Monday page
+
+The same decisions and numbers on one modern page, for Sam's laptop or phone, with a light and a dark theme
+(it follows the system theme the first time; the button switches it and the browser remembers the choice):
+
+<http://localhost:52773/csp/sleighboard/index.html>
+
+[`CrunchCo.Monday.Page`](src/CrunchCo/Monday/Page.cls) is a `%CSP.Page`: IRIS builds the HTML on the server, behind
+the same login as the dashboard. The to-do, the baskets of the week, the call list and use it or lose it come from
+`CrunchCo.Monday.Service` (the same view as `GET /monday`); every other number comes from the same IRIS BI KPIs as
+the dashboard, so the page, the API and the dashboard always agree. From top to bottom: *Do first today*, five
+status tiles (humidity, baskets due this week, stock near expiry, sales orders on time, suppliers on time), the call
+list and use it or lose it, Naughty or Nice and the pack list, and two bar charts (expiry buckets, revenue by
+gift basket). Each status is written out next to its color. Plain HTML and CSS; the only script switches the theme.
+The page loads no external file, font or library, so it works offline.
 
 ## Interactive API docs for any `%CSP.REST` class (Community Idea)
 
@@ -465,6 +492,9 @@ Swagger UI is Apache-2.0 licensed: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LIC
 `NOTICE` files kept with it in [web/swagger-ui/](web/swagger-ui/).
 
 ## Demo: Sam's Monday morning
+
+Open <http://localhost:52773/csp/sleighboard/index.html>: Sam's Monday page shows the steps below on one page, and
+its *IRIS BI dashboard* button opens the same numbers in the Sleigh Board dashboard.
 
 1. **Sam's Monday to-do** answers first: protect the cookies from humidity, call Harvest Hollow Nut Co. and Cocoa
    Ridge Chocolatiers (trucks up to 7 days past their ETA; 61 baskets in 51 orders wait on their Candy Canes), use

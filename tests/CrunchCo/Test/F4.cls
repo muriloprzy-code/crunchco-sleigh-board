@@ -19,6 +19,8 @@ Parameter SALESCUBE = "SleighSalesOrders";
 
 Parameter DASHBOARD = "Sleigh Board/Sleigh Board.dashboard";
 
+Parameter DETAILS = "Sleigh Board/Sleigh Board Details.dashboard";
+
 Property Saved As %String [ MultiDimensional ];
 
 Method OnBeforeOneTest(testname As %String) As %Status
@@ -133,6 +135,35 @@ Method TestSalesOrdersKPIMatchesSQL()
 	do $$$AssertEquals(+rs.%GetOrdinalValue(1, 1)_"/"_(+rs.%GetOrdinalValue(2, 1))_"/"_(+rs.%GetOrdinalValue(3, 1)), ref("OnTime")_"/"_ref("Late")_"/"_ref("Pending"), "Cube measures OnTimeSalesOrders / LateSalesOrders / PendingSalesOrders")
 }
 
+/// The sales order cube is rebuilt by the installer and after a reference date change. While it builds, every
+/// query on it fails with "Cube is locked for rebuilding", so the build must be short: one grouped query for all
+/// ship dates, not one query per order (that took minutes and left the dashboard locked on a fresh install).
+Method TestSalesCubeBuildsQuickly()
+{
+	set start = $zhorolog
+	set sc = ##class(%DeepSee.Utils).%BuildCube("SleighSalesOrders", 0, 0)
+	set seconds = $zhorolog - start
+	do $$$AssertStatusOK(sc, "Sales order cube builds")
+	do $$$AssertTrue(seconds < 20, "Sales order cube builds in under 20 s (took "_$fnumber(seconds, "", 1)_" s)")
+	do $$$AssertEquals($data(^||CrunchCo.SalesShipDays), 0, "Ship date cache is dropped after the build")
+	do ..TestSalesOrdersKPIMatchesSQL()
+}
+
+/// Outside a cube build the ship date still comes from SQL, so single order checks keep working.
+Method TestShipDayWithoutCache()
+{
+	&sql(SELECT TOP 1 l.salesOrderId INTO :uid FROM SC_Data.SalesShipmentLine l JOIN SC_Data.SalesShipment s ON s.uid = l.salesShipmentId
+		WHERE l.quantityShipped > 0 AND s.actualShipDate IS NOT NULL)
+	do $$$AssertEquals(SQLCODE, 0, "Data has a shipped order")
+	set direct = ##class(CrunchCo.Dashboard.SalesOrders).ShipDay(uid)
+	do ##class(CrunchCo.Dashboard.SalesOrders).LoadShipDays()
+	set cached = ##class(CrunchCo.Dashboard.SalesOrders).ShipDay(uid)
+	do ##class(CrunchCo.Dashboard.SalesOrders).DropShipDays()
+	do $$$AssertTrue(direct > 0, "Ship day found by SQL")
+	do $$$AssertEquals(cached, direct, "Cached ship day equals the SQL one")
+	do $$$AssertEquals(##class(CrunchCo.Dashboard.SalesOrders).ShipDay("NO-SUCH-ORDER"), "", "Unknown order has no ship day")
+}
+
 Method TestSalesOrderClassificationRules()
 {
 	set c = "CrunchCo.Dashboard.SalesOrders", ref = $zdateh("2026-12-11", 3)
@@ -242,35 +273,89 @@ Method TestDashboardPublished()
 
 Method TestWidgetsInOrder()
 {
-	// F4.5 eight widgets, F5.8 four more: Sam's Monday to-do first.
-	set dashboard = ..Dashboard()
+	// F4.5 and F5.8: the main dashboard holds Sam's Monday decisions and the warehouse status, to-do first.
+	set titles = $lb("Sam's Monday to-do", "Frost Watch", "Will the baskets ship?", "Near-expiry stock", "Sales orders on time", "Call list", "Use it or lose it")
+	set sources = $lb("MondayToDo.kpi", "WarehouseHumidity.kpi", "BasketsShip.kpi", "NearExpiryStockPct.kpi", "SalesOrdersOnTimePct.kpi", "CallList.kpi", "UseOrLose.kpi")
+	do ..AssertWidgets(..#DASHBOARD, titles, sources)
+}
+
+Method TestDetailsWidgetsInOrder()
+{
+	// The supplier, pack list and chart widgets live on a second dashboard, one click away.
+	set titles = $lb("Supplier on-time rate", "Naughty or Nice", "Pack first", "Fresh by Christmas", "Revenue by product")
+	set sources = $lb("OnTimeDelivery.kpi", "WorstSuppliers.kpi", "PackFirst.kpi", "FreshByChristmas.kpi", "RevenueByProduct.kpi")
+	do ..AssertWidgets(..#DETAILS, titles, sources)
+}
+
+/// Widgets in reading order, each with a plain description, and laid out so that every widget shows its rows:
+/// the grid is 12 rows high, every widget spans at least 2 of them (a sixth of the screen) and none ends below the grid.
+Method AssertWidgets(name As %String, titles As %List, sources As %List)
+{
+	set dashboard = ..Dashboard(name)
 	quit:'$isobject(dashboard)
-	set titles = $lb("Sam's Monday to-do", "Frost Watch", "Will the baskets ship?", "Near-expiry stock", "Sales orders on time", "Call list", "Use it or lose it", "Supplier on-time rate", "Naughty or Nice", "Pack first", "Fresh by Christmas", "Revenue by product")
-	set sources = $lb("MondayToDo.kpi", "WarehouseHumidity.kpi", "BasketsShip.kpi", "NearExpiryStockPct.kpi", "SalesOrdersOnTimePct.kpi", "CallList.kpi", "UseOrLose.kpi", "OnTimeDelivery.kpi", "WorstSuppliers.kpi", "PackFirst.kpi", "FreshByChristmas.kpi", "RevenueByProduct.kpi")
-	do $$$AssertEquals(dashboard.widgets.Count(), 12, "Exactly 12 widgets")
+	do $$$AssertEquals(dashboard.gridRows, 12, name_": grid is 12 rows high")
+	do $$$AssertEquals(dashboard.widgets.Count(), $listlength(titles), name_": exactly "_$listlength(titles)_" widgets")
 	set lastPos = -1
 	for i = 1:1:dashboard.widgets.Count() {
 		set w = dashboard.widgets.GetAt(i)
-		do $$$AssertTrue($piece(w.title, ":") = $list(titles, i), "Widget "_i_" is "_$list(titles, i)_": "_w.title)
-		do $$$AssertTrue($length($zstrip($piece(w.title, ":", 2, *), "<>W")) > 10, "Widget "_i_" title has a plain description")
-		do $$$AssertEquals(w.dataSource, $list(sources, i), "Widget "_i_" data source")
+		do $$$AssertTrue($piece(w.title, ":") = $listget(titles, i), name_": widget "_i_" is "_$listget(titles, i)_": "_w.title)
+		do $$$AssertTrue($length($zstrip($piece(w.title, ":", 2, *), "<>W")) > 10, name_": widget "_i_" title has a plain description")
+		do $$$AssertEquals(w.dataSource, $listget(sources, i), name_": widget "_i_" data source")
 		set pos = (w.homeRowL * 100) + w.homeColL
-		do $$$AssertTrue(pos > lastPos, "Widget "_i_" comes after the previous one on screen (row "_w.homeRowL_", col "_w.homeColL_")")
+		do $$$AssertTrue(pos > lastPos, name_": widget "_i_" comes after the previous one on screen (row "_w.homeRowL_", col "_w.homeColL_")")
 		set lastPos = pos
+		do $$$AssertTrue(w.rowSpanL >= 2, name_": widget "_i_" is at least 2 grid rows high ("_w.rowSpanL_")")
+		do $$$AssertTrue((w.homeRowL + w.rowSpanL) <= dashboard.gridRows, name_": widget "_i_" ends inside the grid")
 	}
+}
+
+Method TestDashboardsLinkEachOther()
+{
+	for pair = $lb(..#DASHBOARD, ..#DETAILS), $lb(..#DETAILS, ..#DASHBOARD) {
+		set dashboard = ..Dashboard($list(pair, 1))
+		continue:'$isobject(dashboard)
+		set found = 0
+		for i = 1:1:dashboard.widgets.Count() {
+			set w = dashboard.widgets.GetAt(i)
+			for j = 1:1:w.controls.Count() {
+				set c = w.controls.GetAt(j)
+				set:(c.action = "viewDashboard")&&(c.targetProperty = $list(pair, 2)) found = 1
+			}
+		}
+		do $$$AssertTrue(found, $list(pair, 1)_" has a button that opens "_$list(pair, 2))
+	}
+}
+
+Method TestShortLinkOpensTheDashboard()
+{
+	// http://host:port/csp/sleighboard/index.html forwards to Sam's Monday page (IRIS serves no page at the bare app root).
+	set client = ""
+	do $$$AssertStatusOK(##class(CrunchCo.Test.HttpClient).Open(.client))
+	set response = client.Get(##class(CrunchCo.Dashboard.SleighBoard).HomePath())
+	do $$$AssertEquals($select($isobject(response): response.StatusCode, 1: ""), 200, "Short link answers")
+	if $isobject(response) {
+		set page = response.Data.Read(500000)
+		set viewer = ##class(CrunchCo.Monday.Page).Path()
+		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_viewer_""""), "Short link forwards to Sam's Monday page")
+		do $$$AssertTrue(page [ ("href="""_viewer_""""), "Short link also offers a plain link")
+		do $$$AssertTrue(page '[ "<script", "Short link needs no JavaScript")
+	}
+	do client.Close()
 }
 
 Method TestPaletteApplied()
 {
-	set dashboard = ..Dashboard()
-	quit:'$isobject(dashboard)
-	do $$$AssertEquals($zconvert(dashboard.backgroundColor, "U"), "#FAFAF7", "Snow background")
-	do $$$AssertEquals($zconvert(dashboard.titleBarColor, "U"), "#14452F", "Pine green title bars")
-	do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#C9A227", "Gold borders")
-	for i = 1:1:dashboard.widgets.Count() {
-		set w = dashboard.widgets.GetAt(i)
-		set expected = $select($piece(w.title, ":") = "Frost Watch": "#DCE9F2", 1: "#FFFFFF")
-		do $$$AssertEquals($zconvert(w.backgroundColor, "U"), expected, "Widget "_i_" background")
+	for name = ..#DASHBOARD, ..#DETAILS {
+		set dashboard = ..Dashboard(name)
+		continue:'$isobject(dashboard)
+		do $$$AssertEquals($zconvert(dashboard.backgroundColor, "U"), "#FAFAF7", name_": snow background")
+		do $$$AssertEquals($zconvert(dashboard.titleBarColor, "U"), "#14452F", name_": pine green title bars")
+		do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#C9A227", name_": gold borders")
+		for i = 1:1:dashboard.widgets.Count() {
+			set w = dashboard.widgets.GetAt(i)
+			set expected = $select($piece(w.title, ":") = "Frost Watch": "#DCE9F2", 1: "#FFFFFF")
+			do $$$AssertEquals($zconvert(w.backgroundColor, "U"), expected, name_": widget "_i_" background")
+		}
 	}
 }
 
@@ -385,9 +470,9 @@ Method KPI(name As %String, props As %List) As %List
 	quit $get(values(1))
 }
 
-Method Dashboard() As %DeepSee.Dashboard.Definition
+Method Dashboard(name As %String = {..#DASHBOARD}) As %DeepSee.Dashboard.Definition
 {
-	set dashboard = ##class(%DeepSee.UserLibrary.Utils).%OpenFolderItem(..#DASHBOARD, .sc)
+	set dashboard = ##class(%DeepSee.UserLibrary.Utils).%OpenFolderItem(name, .sc)
 	do $$$AssertStatusOK(sc, "Dashboard opens")
 	quit dashboard
 }

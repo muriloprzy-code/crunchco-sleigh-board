@@ -539,6 +539,15 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 - Versão 1.1.0 com tag no git, para identificar a versão julgada no congelamento do código.
 - Em aberto, decisão do autor: o pedido da organização para baixar o dataset dos artefatos oficiais em vez de guardá-lo no repositório.
 
+**Demo online e painel (09/12/2026).** A demo online no servidor do autor (ARM64, 1 núcleo, 6 GB) revelou quatro problemas, corrigidos com testes:
+
+- Instalação travava em máquina lenta: o IPM ativa o módulo dentro de uma transação, e dentro de uma transação a liberação de um lock só acontece no fim dela. As construções de cubo seguravam os locks do IRIS BI, a sincronização de cubos do próprio SCO esperava por eles e a nossa construção seguinte esperava pela do SCO (deadlock). O instalador agora confirma a transação do chamador antes de instalar e devolve o nível de transação no fim; a espera por lock de cubo subiu para até 10 minutos e mostra quem segura o lock.
+- A imagem ARM64 do SCO não declara healthcheck: o `docker-compose.yml` passa a declarar o `/irisHealth.sh`.
+- O cubo de pedidos de venda (`SleighSalesOrders`) fazia uma consulta SQL por pedido para achar a data do último embarque (3.620 consultas, executadas em paralelo pelo IRIS). A reconstrução levava minutos e, enquanto isso, toda consulta ao cubo falhava com "Cube is locked for rebuilding". Agora todas as datas vêm de uma única consulta agrupada no início do build (`%OnBuildCube`), e o build caiu para menos de 1 segundo. Teste: `F4.TestSalesCubeBuildsQuickly`.
+- Com 12 widgets numa grade de 20 linhas, numa janela de notebook alguns widgets mostravam só o cabeçalho. O painel foi dividido em dois (principal, com as decisões de segunda-feira; detalhes, com fornecedores, lista de embalagem e gráficos), cada um com grade de 12 linhas e botões de navegação entre eles.
+
+Decisão do autor: o regulamento do concurso não proíbe outras linguagens; a restrição "só IRIS" era nossa. Para melhorar a apresentação, nova **página de segunda-feira da Sam** (`CrunchCo.Monday.Page`, um `%CSP.Page`): o IRIS monta o HTML no servidor, atrás do mesmo login, com os mesmos números do `GET /monday` e dos KPIs do painel; tema claro e escuro; HTML e CSS, com um script curto só para trocar o tema; sem Node, sem etapa de build, sem biblioteca externa. O painel do IRIS BI continua sendo a entrega da tarefa 4 e fica a um clique. O link curto `/csp/sleighboard/index.html` (o IRIS não serve página na raiz da aplicação web) abre essa página.
+
 ### Etapa 7: Sem código (votação)
 
 **Janela:** 21 a 27/12. Não há mudança de código; só itens que não exigem alteração do aplicativo. Esta etapa é do autor, com o Claude Code apenas para rascunhos.

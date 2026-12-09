@@ -31,6 +31,11 @@ Parameter OWNMARKER = "LOC-TEST-001";
 ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {..DefaultOwnDataDir()}) As %Status
 {
 	set sc = $$$OK
+	// IPM activates the module inside a transaction. Inside a transaction a lock release waits for its end, so the
+	// cube builds would keep their IRIS BI locks and SCO's own cube synchronization would wait on them for ever
+	// (and our next build on SCO's). Commit first, install without a transaction, and give the level back at the end.
+	set level = $tlevel
+	while $tlevel { tcommit }
 	try {
 		do ##class(CrunchCo.Config).InitDefaults()
 		write !, "[CrunchCo] Configuration ready (reference date ", ##class(CrunchCo.Config).Get("ReferenceDate"), ")"
@@ -59,12 +64,7 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 		write !, "[CrunchCo] Swagger UI ", ##class(CrunchCo.REST.SwaggerUI).#VERSION, " stored"
 		$$$ThrowOnError(..WebApps())
 		$$$ThrowOnError(##class(CrunchCo.Humidity.Monitor).LoadFixture(..Root()_"data/humidity_fixture.csv"))
-		// Adding hosts to the running production commits the caller's open transaction (IPM activates the
-		// module inside one). Put the transaction level back so IPM can finish its own TCOMMIT.
-		set level = $tlevel
-		set sc = ##class(CrunchCo.Humidity.Production).Install()
-		while $tlevel < level { tstart }
-		$$$ThrowOnError(sc)
+		$$$ThrowOnError(##class(CrunchCo.Humidity.Production).Install())
 		write !, "[CrunchCo] Humidity hosts added to ", ##class(CrunchCo.Humidity.Production).#PRODUCTION
 		if ##class(CrunchCo.Config).Get("HumiditySourceMode") = "offline" {
 			// First offline poll right away, so the demo alert is there as soon as the stack is up.
@@ -77,6 +77,7 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 		set sc = ex.AsStatus()
 		write !, "[CrunchCo] Installation failed: ", $system.Status.GetErrorText(sc), !
 	}
+	while $tlevel < level { tstart }
 	quit sc
 }
 
@@ -210,7 +211,8 @@ ClassMethod BuildCubes(cubeList As %String) As %Status
 /// Build one cube. SCO synchronizes its own cubes in the background after data changes (DSTIME=AUTO),
 /// which can hold the cube lock for a while: wait and retry instead of failing the installation.
 /// The lock error can come back as a status or, for a related cube, as an exception: both are retried.
-ClassMethod BuildCube(cube As %String, attempts As %Integer = 24, waitSeconds As %Integer = 5) As %Status
+/// The default waits up to 10 minutes: on a single-core host SCO's own build can hold the lock for several minutes.
+ClassMethod BuildCube(cube As %String, attempts As %Integer = 120, waitSeconds As %Integer = 5) As %Status
 {
 	for try = 1:1:attempts {
 		try {
@@ -221,9 +223,32 @@ ClassMethod BuildCube(cube As %String, attempts As %Integer = 24, waitSeconds As
 		quit:$$$ISOK(sc)
 		quit:$system.Status.GetErrorCodes(sc)'[20005
 		write !, "[CrunchCo] Cube ", cube, " is locked by another process, retrying in ", waitSeconds, "s (", try, "/", attempts, ")"
+		do:(try = 1)||((try # 12) = 0) ..ShowBuildLocks()
 		hang waitSeconds
 	}
 	quit sc
+}
+
+/// Diagnostics for a cube lock wait: who holds the IRIS BI build locks, and what that process is running.
+ClassMethod ShowBuildLocks() [ Private ]
+{
+	try {
+		new $namespace
+		set $namespace = "%SYS"
+		set rs = ##class(%ResultSet).%New("%SYS.LockQuery:List")
+		do rs.Execute("")
+		while rs.Next() {
+			set name = rs.Get("LockString")
+			continue:name'["DeepSee.Build"
+			set owner = rs.Get("Owner")
+			write !, "[CrunchCo]   lock ", name, " held by ", owner, " (", rs.Get("Mode"), ")"
+			set job = ##class(%SYS.ProcessQuery).%OpenId(+owner)
+			continue:'$isobject(job)
+			write !, "[CrunchCo]     process ", +owner, ": ", job.CurrentLineAndRoutine, " state ", job.State, " namespace ", job.NameSpace, " user ", job.UserName, " type ", job.JobType
+		}
+	} catch ex {
+		write !, "[CrunchCo]   lock diagnostics unavailable: ", ex.DisplayString()
+	}
 }
 
 /// Create or update the web applications. Idempotent.
@@ -233,12 +258,16 @@ ClassMethod WebApps() As %Status
 	set role = ..DatabaseRole(namespace)
 	set sc = ..DashboardRole()
 	quit:$$$ISERR(sc) sc
+	set sc = ..WriteHomePage()
+	quit:$$$ISERR(sc) sc
+	set homeDir = ##class(CrunchCo.Dashboard.SleighBoard).HomeDir()
 	new $namespace
 	set $namespace = "%SYS"
 	set sc = $$$OK
 	set apps = $listfromstring(..#WEBAPPS, ",")
 	set ptr = 0
 	while $listnext(apps, ptr, app) {
+		kill props
 		set path = $piece(app, "|"), props("DispatchClass") = $piece(app, "|", 2), props("Description") = $piece(app, "|", 3)
 		set props("NameSpace") = namespace
 		set props("Enabled") = 1
@@ -248,6 +277,8 @@ ClassMethod WebApps() As %Status
 		set props("MatchRoles") = ":"_role_$select(bi: ":"_..#DASHBOARDROLE, 1: "")
 		set props("CookiePath") = path_"/"
 		set props("IsNameSpaceDefault") = 0
+		// The dashboard application also serves index.html, the short link to the main dashboard.
+		set:bi props("Path") = homeDir, props("ServeFiles") = 1
 		if ##class(Security.Applications).Exists(path) {
 			set sc = ##class(Security.Applications).Modify(path, .props)
 		} else {
@@ -257,6 +288,20 @@ ClassMethod WebApps() As %Status
 		write !, "[CrunchCo] Web application ", path, " ready"
 	}
 	quit sc
+}
+
+/// Write index.html, the short link page, into the static folder of the dashboard web application. Idempotent.
+ClassMethod WriteHomePage() As %Status
+{
+	set dir = ##class(CrunchCo.Dashboard.SleighBoard).HomeDir()
+	quit:'##class(%File).CreateDirectoryChain(dir) $$$ERROR($$$GeneralError, "Cannot create "_dir)
+	set file = ##class(%Stream.FileCharacter).%New()
+	set sc = file.LinkToFile(dir_"index.html")
+	quit:$$$ISERR(sc) sc
+	set file.TranslateTable = "UTF8"
+	do file.Clear()
+	do file.Write(##class(CrunchCo.Dashboard.SleighBoard).HomePage())
+	quit file.%Save()
 }
 
 /// Create the dashboard role: use of the IRIS BI portal and SELECT on the SCO tables (schema SC_Data), which the

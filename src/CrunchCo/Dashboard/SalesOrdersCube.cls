@@ -42,4 +42,15 @@ XData Cube [ XMLNamespace = "http://www.intersystems.com/deepsee" ]
 </cube>
 }
 
+/// Loads every ship date with one query before the facts are processed (see SalesOrders.LoadShipDays).
+ClassMethod %OnBuildCube(pFactList As %List = "") As %Status
+{
+	quit ##class(CrunchCo.Dashboard.SalesOrders).LoadShipDays()
+}
+
+ClassMethod %OnAfterBuildCube(pBuildStatus As %Status, pBuildErrors As %Boolean = 0) As %Status
+{
+	do ##class(CrunchCo.Dashboard.SalesOrders).DropShipDays()
+	quit $$$OK
+}
 }

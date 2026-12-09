@@ -74,6 +74,34 @@ Method TestInstallerIsIdempotent()
 	do $$$AssertTrue(same, "Second run keeps the stored configuration")
 }
 
+/// IPM activates the module inside a transaction. Lock releases inside a transaction wait for its end, so the
+/// installer must not build cubes inside it: SCO's cube synchronization would wait on the build locks for ever.
+Method TestRunInsideTransactionReleasesBuildLocks()
+{
+	tstart
+	set sc = ##class(CrunchCo.Installer).Run(##class(CrunchCo.Installer).DefaultDataDir())
+	set level = $tlevel, held = ..HeldBuildLocks()
+	while $tlevel { tcommit }
+	do $$$AssertStatusOK(sc, "Installer runs inside a transaction")
+	do $$$AssertEquals(level, 1, "Installer gives the caller its transaction level back")
+	do $$$AssertEquals(held, "", "No IRIS BI build lock is still held after the installer")
+}
+
+/// IRIS BI build locks (^DeepSee.Build) held by this process, comma separated.
+ClassMethod HeldBuildLocks() As %String
+{
+	set job = $job, held = ""
+	new $namespace
+	set $namespace = "%SYS"
+	set rs = ##class(%ResultSet).%New("%SYS.LockQuery:List")
+	do rs.Execute("")
+	while rs.Next() {
+		continue:(+rs.Get("Owner") '= job)||(rs.Get("LockString") '[ "DeepSee.Build")
+		set held = held_$select(held = "": "", 1: ",")_rs.Get("LockString")
+	}
+	quit held
+}
+
 Method TestLoadedDatasetIsNotReloaded()
 {
 	// The dataset is already loaded, so the installer must not even look at the data directory.
@@ -87,6 +115,21 @@ Method TestMissingDataDirIsReported()
 	set sc = ##class(CrunchCo.Installer).LoadDataset("/no/such/dir/")
 	do $$$AssertStatusNotOK(sc, "LoadDataset fails on a missing directory")
 	do $$$AssertTrue($system.Status.GetErrorText(sc) [ "INSTALL_DATA_DIR_NOT_FOUND", "Error carries INSTALL_DATA_DIR_NOT_FOUND")
+}
+
+/// A slow (single-core) host must not abort the install while SCO holds a cube lock: wait at least 10 minutes.
+Method TestCubeLockWaitIsLongEnough()
+{
+	set m = ##class(%Dictionary.CompiledMethod).%OpenId("CrunchCo.Installer||BuildCube")
+	do $$$AssertTrue($isobject(m), "BuildCube exists")
+	quit:'$isobject(m)
+	set spec = m.FormalSpec, attempts = 0, wait = 0
+	for i = 1:1:$length(spec, ",") {
+		set arg = $piece(spec, ",", i), name = $piece($piece(arg, ":"), "="), default = $piece(arg, "=", 2)
+		set:name="attempts" attempts = default
+		set:name="waitSeconds" wait = default
+	}
+	do $$$AssertTrue(attempts * wait >= 600, "Default lock wait is "_(attempts * wait)_" s")
 }
 
 Method AssertExpectedRows(when As %String)
