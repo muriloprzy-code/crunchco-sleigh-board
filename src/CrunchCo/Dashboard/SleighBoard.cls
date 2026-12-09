@@ -1,9 +1,9 @@
 /// F4.5 to F4.9 and F5.8: the Sleigh Board dashboard, kept in code. Compiling this class imports it into the IRIS BI
 /// folder "Sleigh Board". One screen, twelve widgets, the most urgent first: Sam's Monday to-do on the left; the
 /// status tiles (humidity, baskets of the week, stock near expiry, sales and suppliers on time) on the right; then the
-/// call list, use it or lose it, the pack list, Naughty or Nice and two IRIS BI charts. The to-do, the tiles and
-/// the lists are IRIS BI portlets (CrunchCo.Dashboard.CardPortlet) that draw each KPI as a readable card with its
-/// status written out; the charts are native IRIS BI charts. Palette: snow background, pine green title bars,
+/// call list, use it or lose it, the pack list, Naughty or Nice and two bar charts. Every widget is an IRIS BI
+/// portlet (CrunchCo.Dashboard.CardPortlet) that draws its widget's
+/// KPI as a readable card, with the status written out. Palette: snow background, pine green title bars,
 /// white cards; green OK, amber WARNING, red CRITICAL, always next to the status text.
 Class CrunchCo.Dashboard.SleighBoard Extends %DeepSee.UserLibrary.Container [ DependsOn = (CrunchCo.Dashboard.CardPortlet, CrunchCo.Monday.ToDoKPI, CrunchCo.Monday.BasketsKPI, CrunchCo.Monday.CallListKPI, CrunchCo.Monday.UseOrLoseKPI, CrunchCo.Dashboard.NearExpiryKPI, CrunchCo.Dashboard.SalesOnTimeKPI, CrunchCo.Dashboard.PackFirstKPI, CrunchCo.Dashboard.FreshByChristmasKPI, CrunchCo.Dashboard.RevenueKPI) ]
 {
@@ -86,13 +86,11 @@ XData Contents [ XMLNamespace = "http://www.intersystems.com/deepsee/library" ]
 <widget name="NaughtyOrNice" type="portlet" subtype="CrunchCo.Dashboard.CardPortlet" subtypeClass="" title="Naughty or Nice: the five least punctual suppliers" dataSource="WorstSuppliers.kpi" dataLink="" drillDownDataSource="" width="200" height="200" sidebarContent="" showSidebar="false" sidebarWidth="" maximized="false" homeRowL="9" homeColL="0" colSpanL="4" rowSpanL="3" showToolbar="true" showToolbarBottomBorder="false" showToolbarOnlyWhenMaximized="false" colorToolbar="#14452F" opacityToolbar="1" backgroundColor="#FFFFFF" opacity="1" theme="" dataColorList="">
 <property name="KPI">WorstSuppliers</property>
 </widget>
-<widget name="FreshByChristmas" type="pivot" subtype="barChart" subtypeClass="" title="Fresh by Christmas: units by days left before expiry" dataSource="FreshByChristmas.kpi" dataLink="" drillDownDataSource="" width="200" height="200" sidebarContent="" showSidebar="false" sidebarWidth="" maximized="false" homeRowL="9" homeColL="4" colSpanL="4" rowSpanL="3" showToolbar="true" showToolbarBottomBorder="false" showToolbarOnlyWhenMaximized="false" colorToolbar="#14452F" opacityToolbar="1" backgroundColor="#FFFFFF" opacity="1" theme="" dataColorList="#C9A227">
-<property name="legendPos">none</property>
-<property name="valueLabels">1</property>
+<widget name="FreshByChristmas" type="portlet" subtype="CrunchCo.Dashboard.CardPortlet" subtypeClass="" title="Fresh by Christmas: units by days left before expiry" dataSource="FreshByChristmas.kpi" dataLink="" drillDownDataSource="" width="200" height="200" sidebarContent="" showSidebar="false" sidebarWidth="" maximized="false" homeRowL="9" homeColL="4" colSpanL="4" rowSpanL="3" showToolbar="true" showToolbarBottomBorder="false" showToolbarOnlyWhenMaximized="false" colorToolbar="#14452F" opacityToolbar="1" backgroundColor="#FFFFFF" opacity="1" theme="" dataColorList="#C9A227">
+<property name="KPI">FreshByChristmas</property>
 </widget>
-<widget name="Revenue" type="pivot" subtype="barChart" subtypeClass="" title="Revenue by product: sales order value per basket (USD)" dataSource="RevenueByProduct.kpi" dataLink="" drillDownDataSource="" width="200" height="200" sidebarContent="" showSidebar="false" sidebarWidth="" maximized="false" homeRowL="9" homeColL="8" colSpanL="4" rowSpanL="3" showToolbar="true" showToolbarBottomBorder="false" showToolbarOnlyWhenMaximized="false" colorToolbar="#14452F" opacityToolbar="1" backgroundColor="#FFFFFF" opacity="1" theme="" dataColorList="#14452F">
-<property name="legendPos">none</property>
-<property name="valueLabels">1</property>
+<widget name="Revenue" type="portlet" subtype="CrunchCo.Dashboard.CardPortlet" subtypeClass="" title="Revenue by product: sales order value per basket (USD)" dataSource="RevenueByProduct.kpi" dataLink="" drillDownDataSource="" width="200" height="200" sidebarContent="" showSidebar="false" sidebarWidth="" maximized="false" homeRowL="9" homeColL="8" colSpanL="4" rowSpanL="3" showToolbar="true" showToolbarBottomBorder="false" showToolbarOnlyWhenMaximized="false" colorToolbar="#14452F" opacityToolbar="1" backgroundColor="#FFFFFF" opacity="1" theme="" dataColorList="#14452F">
+<property name="KPI">RevenueByProduct</property>
 </widget>
 </dashboard>
 </items>

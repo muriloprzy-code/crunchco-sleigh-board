@@ -295,8 +295,8 @@ Method TestWidgetsInOrder()
 	do $$$AssertEquals(..Overlaps(dashboard), "", "No two widgets overlap")
 }
 
-/// The status tiles and the lists are IRIS BI portlets that draw a readable card from the widget's KPI;
-/// the two charts are native IRIS BI charts on their KPIs.
+/// Every widget is an IRIS BI portlet that draws its widget's KPI as a readable card: the to-do, the status tiles,
+/// the lists and the two bar charts.
 Method TestCardsArePortlets()
 {
 	set dashboard = ..Dashboard()
@@ -304,13 +304,9 @@ Method TestCardsArePortlets()
 	set sources = ..WidgetSources()
 	for i = 1:1:dashboard.widgets.Count() {
 		set w = dashboard.widgets.GetAt(i), kpi = $listget(sources, i)
-		if i <= 10 {
-			do $$$AssertEquals(w.type, "portlet", "Widget "_i_" ("_kpi_") is a portlet")
-			do $$$AssertEquals(w.subtype, "CrunchCo.Dashboard.CardPortlet", "Widget "_i_" uses the Sleigh Board card")
-			do $$$AssertEquals(w.properties.GetAt("KPI"), kpi, "Widget "_i_" card draws its own KPI")
-		} else {
-			do $$$AssertEquals(w.type, "pivot", "Widget "_i_" ("_kpi_") is an IRIS BI chart")
-		}
+		do $$$AssertEquals(w.type, "portlet", "Widget "_i_" ("_kpi_") is a portlet")
+		do $$$AssertEquals(w.subtype, "CrunchCo.Dashboard.CardPortlet", "Widget "_i_" uses the Sleigh Board card")
+		do $$$AssertEquals(w.properties.GetAt("KPI"), kpi, "Widget "_i_" card draws its own KPI")
 	}
 }
 
@@ -348,7 +344,6 @@ Method TestPaletteApplied()
 		set w = dashboard.widgets.GetAt(i)
 		do $$$AssertEquals($zconvert(w.backgroundColor, "U"), "#FFFFFF", "Widget "_i_" is a white card")
 	}
-	do $$$AssertEquals(dashboard.widgets.GetAt(11).dataColorList, "#C9A227", "Fresh by Christmas bars in gold")
 }
 
 ClassMethod WidgetTitles() As %List

@@ -13,14 +13,16 @@ ClassMethod Html(kpi As %String) As %String
 		set html = $case(kpi,
 			"MondayToDo": ..ToDo(.rows),
 			"WarehouseHumidity": ..Humidity(.rows),
-			"BasketsShip": ..Tile(.rows, "Orders", "#,#", "", "orders: "_..Of(.rows, "Ready", " ready, ")_..Of(.rows, "Waiting", " waiting on trucks, ")_..Of(.rows, "AtRisk", " at risk")),
-			"NearExpiryStockPct": ..Tile(.rows, "NearExpiryPct", "#.0", "%", ..Num(.rows, "NearExpiryQuantity")_" of "_..Num(.rows, "TotalQuantity")_" units expire within 21 days"),
+			"BasketsShip": ..Tile(.rows, "Orders", "#,#", "", ..Num(.rows, "Ready")_" ready, "_..Num(.rows, "Waiting")_" waiting on trucks, "_..Num(.rows, "AtRisk")_" at risk"),
+			"NearExpiryStockPct": ..Tile(.rows, "NearExpiryPct", "#.0", "%", ..Num(.rows, "NearExpiryQuantity")_" of "_..Num(.rows, "TotalQuantity")_" units expire in 21 days"),
 			"SalesOrdersOnTimePct": ..Tile(.rows, "OnTimePct", "#.0", "%", ..Num(.rows, "LateSalesOrders")_" late of "_..Num(.rows, "TotalDue")_" due; target "_$get(rows(1, "Target"))_"%"),
-			"OnTimeDelivery": ..Tile(.rows, "OnTimeRate", "#.0", "%", ..Num(.rows, "OnTimeDeliveries")_" of "_..Num(.rows, "TotalDeliveries")_" deliveries on time; target "_$get(rows(1, "Target"))_"%"),
+			"OnTimeDelivery": ..Tile(.rows, "OnTimeRate", "#.0", "%", ..Num(.rows, "OnTimeDeliveries")_" of "_..Num(.rows, "TotalDeliveries")_" on time; target "_$get(rows(1, "Target"))_"%"),
 			"CallList": ..CallList(.rows),
 			"UseOrLose": ..UseOrLose(.rows),
 			"PackFirst": ..PackFirst(.rows),
 			"WorstSuppliers": ..Suppliers(.rows),
+			"FreshByChristmas": ..Bars(.rows, "Quantity", "", 1),
+			"RevenueByProduct": ..Bars(.rows, "Revenue", "$", 0),
 			: "")
 	} catch {
 		set html = ""
@@ -45,7 +47,7 @@ ClassMethod ToDo(ByRef rows) As %String [ Private ]
 ClassMethod Humidity(ByRef rows) As %String [ Private ]
 {
 	quit:'$get(rows) ""
-	set detail = "48 h peak "_$get(rows(1, "ForecastMax"))_"%, alert at "_$get(rows(1, "Threshold"))_"% ("_$zconvert($get(rows(1, "DataStatus")), "L")_" data)"
+	set detail = "48 h peak "_$get(rows(1, "ForecastMax"))_"%, alert at "_$get(rows(1, "Threshold"))_"%, "_$zconvert($get(rows(1, "DataStatus")), "L")_" data"
 	set issue = $get(rows(1, "IssueId"))
 	quit ..TileHtml($get(rows(1, "CurrentHumidity"))_"%", detail, $get(rows(1, "Status")), $select(issue = "": "", 1: "SCO issue "_issue))
 }
@@ -64,16 +66,16 @@ ClassMethod TileHtml(value As %String, detail As %String, status As %String, not
 {
 	quit:status="" ""
 	quit "<div class=""sb-card sb-tile "_..StatusClass(status)_"""><div class=""row""><p class=""value"">"_..H(value)_"</p>"
-		_"<span class=""badge"">"_..H(status)_"</span></div><p class=""detail"">"_..H(detail)_"</p>"
-		_$select(note = "": "", 1: "<p class=""note"">"_..H(note)_"</p>")_"</div>"
+		_"<span class=""badge"">"_..H(status)_"</span></div>"
+		_"<p class=""detail"" title="""_..H(detail_$select(note = "": "", 1: "; "_note))_""">"_..H(detail)_"</p></div>"
 }
 
 ClassMethod CallList(ByRef rows) As %String [ Private ]
 {
-	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Supplier</th><th class=""n"">Late trucks</th><th class=""n"">Late units</th><th class=""n"">Days late</th><th class=""n"">Baskets waiting</th></tr></thead><tbody>"
+	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Supplier</th><th class=""n"" title=""Trucks past their ETA"">Trucks</th><th class=""n"" title=""Late units"">Units</th><th class=""n"" title=""Days late"">Days</th><th class=""n"" title=""Baskets waiting"">Baskets</th></tr></thead><tbody>"
 	for i = 1:1:$get(rows) {
 		set waiting = $get(rows(i, "WaitingFor"))
-		set html = html_"<tr><td>"_..H(rows(i))_$select((waiting = "")||(waiting = "-"): "", 1: "<small>waiting for "_..H(waiting)_"</small>")_"</td>"
+		set html = html_"<tr><td class=""name"" title="""_..H(rows(i)_$select((waiting = "")||(waiting = "-"): "", 1: ", baskets wait for "_waiting))_""">"_..H(rows(i))_"</td>"
 			_"<td class=""n"">"_..H(rows(i, "LateShipments"))_"</td><td class=""n"">"_$fnumber(rows(i, "LateUnits"), ",")_"</td>"
 			_"<td class=""n"">"_..H(rows(i, "DaysLate"))_"</td><td class=""n"">"_$fnumber(rows(i, "BasketsWaiting"), ",")_"</td></tr>"
 	}
@@ -85,20 +87,22 @@ ClassMethod UseOrLose(ByRef rows) As %String [ Private ]
 {
 	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Product</th><th class=""n"">Units at risk</th><th>Use by</th></tr></thead><tbody>"
 	for i = 1:1:$get(rows) {
-		set html = html_"<tr><td>"_..H(rows(i))_"<small>lot "_..H($get(rows(i, "Lot")))_"</small></td>"
+		set html = html_"<tr><td class=""name"" title="""_..H(rows(i)_", lot "_$get(rows(i, "Lot")))_""">"_..H(rows(i))_"</td>"
 			_"<td class=""n"">"_$fnumber(rows(i, "Units"), ",")_"</td><td class=""d"">"_..H($get(rows(i, "UseBy")))_"</td></tr>"
 	}
 	set:'$get(rows) html = html_"<tr><td colspan=""3"">Nothing at risk.</td></tr>"
 	quit html_"</tbody></table></div>"
 }
 
+/// The lot to pack is the point of this list: its id is shown short, in full in the tooltip.
 ClassMethod PackFirst(ByRef rows) As %String [ Private ]
 {
 	quit:'$get(rows) ""
-	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Product</th><th>Expires</th><th class=""n"">Days left</th><th class=""n"">Units</th></tr></thead><tbody>"
+	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Product</th><th>Lot</th><th>Expires</th><th class=""n"">Days</th><th class=""n"">Units</th></tr></thead><tbody>"
 	for i = 1:1:rows {
-		set html = html_"<tr><td>"_..H(rows(i))_"<small>lot "_..H($get(rows(i, "Lot")))_"</small></td><td class=""d"">"_..H($get(rows(i, "Expires")))_"</td>"
-			_"<td class=""n"">"_..H($get(rows(i, "DaysLeft")))_"</td><td class=""n"">"_$fnumber($get(rows(i, "Quantity")), ",")_"</td></tr>"
+		set lot = $get(rows(i, "Lot"))
+		set html = html_"<tr><td class=""name"" title="""_..H(rows(i))_""">"_..H(rows(i))_"</td><td class=""lot"" title=""lot "_..H(lot)_""">"_..H($extract(lot, 1, 8))_"</td>"
+			_"<td class=""d"">"_..H($get(rows(i, "Expires")))_"</td><td class=""n"">"_..H($get(rows(i, "DaysLeft")))_"</td><td class=""n"">"_$fnumber($get(rows(i, "Quantity")), ",")_"</td></tr>"
 	}
 	quit html_"</tbody></table></div>"
 }
@@ -108,11 +112,29 @@ ClassMethod Suppliers(ByRef rows) As %String [ Private ]
 	quit:'$get(rows) ""
 	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Supplier</th><th class=""n"">On time</th><th class=""n"">Avg delay</th><th>Status</th></tr></thead><tbody>"
 	for i = 1:1:rows {
-		set html = html_"<tr><td>"_..H(rows(i))_"</td><td class=""n"">"_$fnumber($get(rows(i, "OnTimeRate")), ",", 1)_"%</td>"
+		set html = html_"<tr><td class=""name"" title="""_..H(rows(i))_""">"_..H(rows(i))_"</td><td class=""n"">"_$fnumber($get(rows(i, "OnTimeRate")), ",", 1)_"%</td>"
 			_"<td class=""n"">"_$fnumber($get(rows(i, "AvgDelayDays")), ",", 1)_" d</td>"
 			_"<td><span class=""pill "_..StatusClass($get(rows(i, "Status")))_""">"_..H($get(rows(i, "Status")))_"</span></td></tr>"
 	}
 	quit html_"</tbody></table></div>"
+}
+
+/// Horizontal bars, one per row, widths relative to the largest value. Expiry buckets are colored in order
+/// (b1 expired red to b4 fresh green); other bars are pine green.
+ClassMethod Bars(ByRef rows, prop As %String, prefix As %String, buckets As %Boolean) As %String [ Private ]
+{
+	quit:'$get(rows) ""
+	set max = 0
+	for i = 1:1:rows { set:($get(rows(i, prop)) > max) max = rows(i, prop) }
+	set html = "<div class=""sb-card sb-bars""><ul>"
+	for i = 1:1:rows {
+		set value = +$get(rows(i, prop))
+		set pct = $select(max > 0: $justify(value / max * 100, 0, 1), 1: 0)
+		set html = html_"<li><span class=""label"" title="""_..H(rows(i))_""">"_..H(rows(i))_"</span>"
+			_"<span class=""track""><span class=""fill"_$select(buckets: " b"_i, 1: "")_""" style=""width:"_pct_"%""></span></span>"
+			_"<span class=""amount"">"_prefix_$fnumber(value, ",", 0)_"</span></li>"
+	}
+	quit html_"</ul></div>"
 }
 
 /// All rows of a KPI, the way a dashboard loads it: rows = count, rows(n) = series name, rows(n, property) = value.
@@ -140,11 +162,6 @@ ClassMethod Series(name As %String, Output rows) [ Private ]
 ClassMethod Num(ByRef rows, prop As %String) As %String [ Private ]
 {
 	quit $fnumber(+$get(rows(1, prop)), ",")
-}
-
-ClassMethod Of(ByRef rows, prop As %String, label As %String) As %String [ Private ]
-{
-	quit ..Num(.rows, prop)_label
 }
 
 ClassMethod StatusClass(status As %String) As %String

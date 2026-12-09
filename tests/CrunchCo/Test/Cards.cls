@@ -3,8 +3,8 @@
 Class CrunchCo.Test.Cards Extends %UnitTest.TestCase
 {
 
-/// The ten KPIs drawn as cards, in dashboard order.
-Parameter CARDS = "MondayToDo,WarehouseHumidity,BasketsShip,NearExpiryStockPct,SalesOrdersOnTimePct,OnTimeDelivery,CallList,UseOrLose,PackFirst,WorstSuppliers";
+/// The twelve KPIs drawn as cards, in dashboard order.
+Parameter CARDS = "MondayToDo,WarehouseHumidity,BasketsShip,NearExpiryStockPct,SalesOrdersOnTimePct,OnTimeDelivery,CallList,UseOrLose,PackFirst,WorstSuppliers,FreshByChristmas,RevenueByProduct";
 
 Property Viewer As %String(MAXLEN = "");
 
@@ -86,9 +86,33 @@ Method TestListsShowTheirRows()
 	do:$isobject(call) $$$AssertTrue(..Card("CallList") [ $zconvert(call.name, "O", "HTML"), "Most urgent supplier to call: "_call.name)
 	set lot = view.useOrLose.%Get(0)
 	do:$isobject(lot) $$$AssertTrue(..Card("UseOrLose") [ $zconvert(lot.name, "O", "HTML"), "First use it or lose it product: "_lot.name)
-	do $$$AssertEquals($length(..Card("WorstSuppliers"), "<tr><td>") - 1, 5, "Naughty or Nice lists five suppliers")
+	do $$$AssertEquals($length(..Card("WorstSuppliers"), "<tr><td class=""name""") - 1, 5, "Naughty or Nice lists five suppliers")
 	set pack = ..KPI("PackFirst", $lb("Lot"))
 	do $$$AssertTrue(..Card("PackFirst") [ $list(pack, 1), "Pack first shows the next lot")
+}
+
+/// The two charts are bar cards: every row of the KPI is a labelled bar with its value, widths relative to the
+/// largest; the expiry buckets are colored from red (expired) to green (fresh).
+Method TestChartsShowEveryBar()
+{
+	set fresh = ..Card("FreshByChristmas"), revenue = ..Card("RevenueByProduct")
+	do $$$AssertEquals($length(fresh, "<li><span class=""label""") - 1, 4, "Four expiry buckets")
+	do $$$AssertEquals($length(revenue, "<li><span class=""label""") - 1, 8, "Eight gift baskets")
+	for bucket = "Expired", "Under 21 days", "21 to 45 days", "Over 45 days" {
+		do $$$AssertTrue(fresh [ (">"_bucket_"</span>"), "Bucket "_bucket_" labelled")
+	}
+	do $$$AssertTrue(fresh [ ">61,189<", "Under 21 days: 61,189 units")
+	do $$$AssertTrue(fresh [ "fill b1" && (fresh [ "fill b4"), "Buckets colored from expired to fresh")
+	do $$$AssertTrue(revenue [ "width:100.0%", "The largest basket fills the bar")
+	do $$$AssertTrue(revenue [ ">$79,641<", "Revenue of the first basket in dollars")
+}
+
+/// Each list row is one line, so five rows fit a card on a laptop screen.
+Method TestListRowsAreOneLine()
+{
+	for kpi = "CallList", "UseOrLose", "PackFirst", "WorstSuppliers" {
+		do $$$AssertTrue(..Card(kpi) '[ "<small>", kpi_" rows have no second line")
+	}
 }
 
 Method TestUnavailableKPIShowsNoData()
