@@ -1,0 +1,161 @@
+/// The Sleigh Board cards: one readable HTML card per dashboard KPI, drawn inside the IRIS BI dashboard by
+/// CrunchCo.Dashboard.CardPortlet. A card reads its KPI the way a dashboard widget does (%OnLoadKPI), so the card,
+/// the KPI and the SCO Business KPIs always agree. Status tiles show the value large with the status written out
+/// (F4.7: color is never the only signal); lists show their first rows. Plain HTML, no script.
+Class CrunchCo.Dashboard.Card
+{
+
+/// The card of a KPI. A KPI that cannot be read shows NO DATA, never a made-up zero.
+ClassMethod Html(kpi As %String) As %String
+{
+	try {
+		do ..Series(kpi, .rows)
+		set html = $case(kpi,
+			"MondayToDo": ..ToDo(.rows),
+			"WarehouseHumidity": ..Humidity(.rows),
+			"BasketsShip": ..Tile(.rows, "Orders", "#,#", "", "orders: "_..Of(.rows, "Ready", " ready, ")_..Of(.rows, "Waiting", " waiting on trucks, ")_..Of(.rows, "AtRisk", " at risk")),
+			"NearExpiryStockPct": ..Tile(.rows, "NearExpiryPct", "#.0", "%", ..Num(.rows, "NearExpiryQuantity")_" of "_..Num(.rows, "TotalQuantity")_" units expire within 21 days"),
+			"SalesOrdersOnTimePct": ..Tile(.rows, "OnTimePct", "#.0", "%", ..Num(.rows, "LateSalesOrders")_" late of "_..Num(.rows, "TotalDue")_" due; target "_$get(rows(1, "Target"))_"%"),
+			"OnTimeDelivery": ..Tile(.rows, "OnTimeRate", "#.0", "%", ..Num(.rows, "OnTimeDeliveries")_" of "_..Num(.rows, "TotalDeliveries")_" deliveries on time; target "_$get(rows(1, "Target"))_"%"),
+			"CallList": ..CallList(.rows),
+			"UseOrLose": ..UseOrLose(.rows),
+			"PackFirst": ..PackFirst(.rows),
+			"WorstSuppliers": ..Suppliers(.rows),
+			: "")
+	} catch {
+		set html = ""
+	}
+	quit:html'="" html
+	quit "<div class=""sb-card sb-tile none""><p class=""value"">n/a</p><p class=""detail"">Not available right now</p><span class=""badge"">NO DATA</span></div>"
+}
+
+ClassMethod ToDo(ByRef rows) As %String [ Private ]
+{
+	quit:'$get(rows) ""
+	set html = "<div class=""sb-card sb-todo""><ol class=""actions"">"
+	for i = 1:1:rows {
+		set type = $zconvert($get(rows(i, "Type")), "L")
+		set html = html_"<li class=""action "_..H(type)_"""><span class=""rank"">"_..H(rows(i))_"</span><div>"
+			_"<strong>"_..H($get(rows(i, "Action")))_"</strong><p>"_..H($get(rows(i, "Why")))_"</p></div>"
+			_"<span class=""tag"">"_..H($replace(type, "_", " "))_"</span></li>"
+	}
+	quit html_"</ol></div>"
+}
+
+ClassMethod Humidity(ByRef rows) As %String [ Private ]
+{
+	quit:'$get(rows) ""
+	set detail = "48 h peak "_$get(rows(1, "ForecastMax"))_"%, alert at "_$get(rows(1, "Threshold"))_"% ("_$zconvert($get(rows(1, "DataStatus")), "L")_" data)"
+	set issue = $get(rows(1, "IssueId"))
+	quit ..TileHtml($get(rows(1, "CurrentHumidity"))_"%", detail, $get(rows(1, "Status")), $select(issue = "": "", 1: "SCO issue "_issue))
+}
+
+/// A status tile: value of the first row, formatted, with a detail line.
+ClassMethod Tile(ByRef rows, prop As %String, format As %String, suffix As %String, detail As %String) As %String [ Private ]
+{
+	quit:'$get(rows) ""
+	set value = $get(rows(1, prop))
+	quit:value="" ""
+	set value = $case(format, "#.0": $fnumber(value, ",", 1), : $fnumber(value, ","))_suffix
+	quit ..TileHtml(value, detail, $get(rows(1, "Status")), "")
+}
+
+ClassMethod TileHtml(value As %String, detail As %String, status As %String, note As %String) As %String [ Private ]
+{
+	quit:status="" ""
+	quit "<div class=""sb-card sb-tile "_..StatusClass(status)_"""><div class=""row""><p class=""value"">"_..H(value)_"</p>"
+		_"<span class=""badge"">"_..H(status)_"</span></div><p class=""detail"">"_..H(detail)_"</p>"
+		_$select(note = "": "", 1: "<p class=""note"">"_..H(note)_"</p>")_"</div>"
+}
+
+ClassMethod CallList(ByRef rows) As %String [ Private ]
+{
+	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Supplier</th><th class=""n"">Late trucks</th><th class=""n"">Late units</th><th class=""n"">Days late</th><th class=""n"">Baskets waiting</th></tr></thead><tbody>"
+	for i = 1:1:$get(rows) {
+		set waiting = $get(rows(i, "WaitingFor"))
+		set html = html_"<tr><td>"_..H(rows(i))_$select((waiting = "")||(waiting = "-"): "", 1: "<small>waiting for "_..H(waiting)_"</small>")_"</td>"
+			_"<td class=""n"">"_..H(rows(i, "LateShipments"))_"</td><td class=""n"">"_$fnumber(rows(i, "LateUnits"), ",")_"</td>"
+			_"<td class=""n"">"_..H(rows(i, "DaysLate"))_"</td><td class=""n"">"_$fnumber(rows(i, "BasketsWaiting"), ",")_"</td></tr>"
+	}
+	set:'$get(rows) html = html_"<tr><td colspan=""5"">No truck is late.</td></tr>"
+	quit html_"</tbody></table></div>"
+}
+
+ClassMethod UseOrLose(ByRef rows) As %String [ Private ]
+{
+	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Product</th><th class=""n"">Units at risk</th><th>Use by</th></tr></thead><tbody>"
+	for i = 1:1:$get(rows) {
+		set html = html_"<tr><td>"_..H(rows(i))_"<small>lot "_..H($get(rows(i, "Lot")))_"</small></td>"
+			_"<td class=""n"">"_$fnumber(rows(i, "Units"), ",")_"</td><td class=""d"">"_..H($get(rows(i, "UseBy")))_"</td></tr>"
+	}
+	set:'$get(rows) html = html_"<tr><td colspan=""3"">Nothing at risk.</td></tr>"
+	quit html_"</tbody></table></div>"
+}
+
+ClassMethod PackFirst(ByRef rows) As %String [ Private ]
+{
+	quit:'$get(rows) ""
+	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Product</th><th>Expires</th><th class=""n"">Days left</th><th class=""n"">Units</th></tr></thead><tbody>"
+	for i = 1:1:rows {
+		set html = html_"<tr><td>"_..H(rows(i))_"<small>lot "_..H($get(rows(i, "Lot")))_"</small></td><td class=""d"">"_..H($get(rows(i, "Expires")))_"</td>"
+			_"<td class=""n"">"_..H($get(rows(i, "DaysLeft")))_"</td><td class=""n"">"_$fnumber($get(rows(i, "Quantity")), ",")_"</td></tr>"
+	}
+	quit html_"</tbody></table></div>"
+}
+
+ClassMethod Suppliers(ByRef rows) As %String [ Private ]
+{
+	quit:'$get(rows) ""
+	set html = "<div class=""sb-card sb-list""><table><thead><tr><th>Supplier</th><th class=""n"">On time</th><th class=""n"">Avg delay</th><th>Status</th></tr></thead><tbody>"
+	for i = 1:1:rows {
+		set html = html_"<tr><td>"_..H(rows(i))_"</td><td class=""n"">"_$fnumber($get(rows(i, "OnTimeRate")), ",", 1)_"%</td>"
+			_"<td class=""n"">"_$fnumber($get(rows(i, "AvgDelayDays")), ",", 1)_" d</td>"
+			_"<td><span class=""pill "_..StatusClass($get(rows(i, "Status")))_""">"_..H($get(rows(i, "Status")))_"</span></td></tr>"
+	}
+	quit html_"</tbody></table></div>"
+}
+
+/// All rows of a KPI, the way a dashboard loads it: rows = count, rows(n) = series name, rows(n, property) = value.
+ClassMethod Series(name As %String, Output rows) [ Private ]
+{
+	kill rows
+	set rows = 0
+	set class = ##class(%DeepSee.Utils).%GetKPIClass(name)
+	quit:class=""
+	set kpi = $classmethod(class, "%New")
+	quit:$$$ISERR(kpi.%OnLoadKPI())
+	set rows = kpi.%seriesCount
+	for i = 1:1:rows {
+		set rows(i) = $get(kpi.%seriesNames(i))
+		set prop = ""
+		for {
+			set prop = $order(kpi.%data(i, prop), 1, value)
+			quit:prop=""
+			set rows(i, prop) = value
+		}
+	}
+}
+
+/// Number of the first row with thousands separators.
+ClassMethod Num(ByRef rows, prop As %String) As %String [ Private ]
+{
+	quit $fnumber(+$get(rows(1, prop)), ",")
+}
+
+ClassMethod Of(ByRef rows, prop As %String, label As %String) As %String [ Private ]
+{
+	quit ..Num(.rows, prop)_label
+}
+
+ClassMethod StatusClass(status As %String) As %String
+{
+	quit $case(status, "OK": "ok", "WARNING": "warn", "CRITICAL": "crit", : "none")
+}
+
+/// HTML escape.
+ClassMethod H(text As %String) As %String [ CodeMode = expression, Private ]
+{
+$zconvert(text, "O", "HTML")
+}
+
+}

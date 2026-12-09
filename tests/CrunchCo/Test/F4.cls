@@ -19,8 +19,6 @@ Parameter SALESCUBE = "SleighSalesOrders";
 
 Parameter DASHBOARD = "Sleigh Board/Sleigh Board.dashboard";
 
-Parameter DETAILS = "Sleigh Board/Sleigh Board Details.dashboard";
-
 Property Saved As %String [ MultiDimensional ];
 
 Method OnBeforeOneTest(testname As %String) As %Status
@@ -271,72 +269,68 @@ Method TestDashboardPublished()
 	do client.Close()
 }
 
+/// F4.8 and F5.8: one screen, twelve widgets in reading order (the to-do first, then the status tiles, the lists and
+/// the two charts), each with a plain description, laid out on a 12 x 12 grid so that nothing ends below the screen.
 Method TestWidgetsInOrder()
 {
-	// F4.5 and F5.8: the main dashboard holds Sam's Monday decisions and the warehouse status, to-do first.
-	set titles = $lb("Sam's Monday to-do", "Frost Watch", "Will the baskets ship?", "Near-expiry stock", "Sales orders on time", "Call list", "Use it or lose it")
-	set sources = $lb("MondayToDo.kpi", "WarehouseHumidity.kpi", "BasketsShip.kpi", "NearExpiryStockPct.kpi", "SalesOrdersOnTimePct.kpi", "CallList.kpi", "UseOrLose.kpi")
-	do ..AssertWidgets(..#DASHBOARD, titles, sources)
-}
-
-Method TestDetailsWidgetsInOrder()
-{
-	// The supplier, pack list and chart widgets live on a second dashboard, one click away.
-	set titles = $lb("Supplier on-time rate", "Naughty or Nice", "Pack first", "Fresh by Christmas", "Revenue by product")
-	set sources = $lb("OnTimeDelivery.kpi", "WorstSuppliers.kpi", "PackFirst.kpi", "FreshByChristmas.kpi", "RevenueByProduct.kpi")
-	do ..AssertWidgets(..#DETAILS, titles, sources)
-}
-
-/// Widgets in reading order, each with a plain description, and laid out so that every widget shows its rows:
-/// the grid is 12 rows high, every widget spans at least 2 of them (a sixth of the screen) and none ends below the grid.
-Method AssertWidgets(name As %String, titles As %List, sources As %List)
-{
-	set dashboard = ..Dashboard(name)
+	set dashboard = ..Dashboard()
 	quit:'$isobject(dashboard)
-	do $$$AssertEquals(dashboard.gridRows, 12, name_": grid is 12 rows high")
-	do $$$AssertEquals(dashboard.widgets.Count(), $listlength(titles), name_": exactly "_$listlength(titles)_" widgets")
+	set titles = ..WidgetTitles(), sources = ..WidgetSources()
+	do $$$AssertEquals(dashboard.gridRows, 12, "Grid is 12 rows high")
+	do $$$AssertEquals(dashboard.gridCols, 12, "Grid is 12 columns wide")
+	do $$$AssertEquals(dashboard.widgets.Count(), 12, "Exactly 12 widgets")
 	set lastPos = -1
 	for i = 1:1:dashboard.widgets.Count() {
 		set w = dashboard.widgets.GetAt(i)
-		do $$$AssertTrue($piece(w.title, ":") = $listget(titles, i), name_": widget "_i_" is "_$listget(titles, i)_": "_w.title)
-		do $$$AssertTrue($length($zstrip($piece(w.title, ":", 2, *), "<>W")) > 10, name_": widget "_i_" title has a plain description")
-		do $$$AssertEquals(w.dataSource, $listget(sources, i), name_": widget "_i_" data source")
+		do $$$AssertTrue($piece(w.title, ":") = $listget(titles, i), "Widget "_i_" is "_$listget(titles, i)_": "_w.title)
+		do $$$AssertTrue($length($zstrip($piece(w.title, ":", 2, *), "<>W")) > 10, "Widget "_i_" title has a plain description")
+		do $$$AssertEquals(w.dataSource, $listget(sources, i)_".kpi", "Widget "_i_" data source")
 		set pos = (w.homeRowL * 100) + w.homeColL
-		do $$$AssertTrue(pos > lastPos, name_": widget "_i_" comes after the previous one on screen (row "_w.homeRowL_", col "_w.homeColL_")")
+		do $$$AssertTrue(pos > lastPos, "Widget "_i_" comes after the previous one on screen (row "_w.homeRowL_", col "_w.homeColL_")")
 		set lastPos = pos
-		do $$$AssertTrue(w.rowSpanL >= 2, name_": widget "_i_" is at least 2 grid rows high ("_w.rowSpanL_")")
-		do $$$AssertTrue((w.homeRowL + w.rowSpanL) <= dashboard.gridRows, name_": widget "_i_" ends inside the grid")
+		do $$$AssertTrue(w.rowSpanL >= 2, "Widget "_i_" is at least 2 grid rows high ("_w.rowSpanL_")")
+		do $$$AssertTrue((w.homeRowL + w.rowSpanL) <= 12, "Widget "_i_" ends inside the grid")
+		do $$$AssertTrue((w.homeColL + w.colSpanL) <= 12, "Widget "_i_" ends inside the grid width")
+	}
+	do $$$AssertEquals(..Overlaps(dashboard), "", "No two widgets overlap")
+}
+
+/// The status tiles and the lists are IRIS BI portlets that draw a readable card from the widget's KPI;
+/// the two charts are native IRIS BI charts on their KPIs.
+Method TestCardsArePortlets()
+{
+	set dashboard = ..Dashboard()
+	quit:'$isobject(dashboard)
+	set sources = ..WidgetSources()
+	for i = 1:1:dashboard.widgets.Count() {
+		set w = dashboard.widgets.GetAt(i), kpi = $listget(sources, i)
+		if i <= 10 {
+			do $$$AssertEquals(w.type, "portlet", "Widget "_i_" ("_kpi_") is a portlet")
+			do $$$AssertEquals(w.subtype, "CrunchCo.Dashboard.CardPortlet", "Widget "_i_" uses the Sleigh Board card")
+			do $$$AssertEquals(w.properties.GetAt("KPI"), kpi, "Widget "_i_" card draws its own KPI")
+		} else {
+			do $$$AssertEquals(w.type, "pivot", "Widget "_i_" ("_kpi_") is an IRIS BI chart")
+		}
 	}
 }
 
-Method TestDashboardsLinkEachOther()
+Method TestNoSecondDashboard()
 {
-	for pair = $lb(..#DASHBOARD, ..#DETAILS), $lb(..#DETAILS, ..#DASHBOARD) {
-		set dashboard = ..Dashboard($list(pair, 1))
-		continue:'$isobject(dashboard)
-		set found = 0
-		for i = 1:1:dashboard.widgets.Count() {
-			set w = dashboard.widgets.GetAt(i)
-			for j = 1:1:w.controls.Count() {
-				set c = w.controls.GetAt(j)
-				set:(c.action = "viewDashboard")&&(c.targetProperty = $list(pair, 2)) found = 1
-			}
-		}
-		do $$$AssertTrue(found, $list(pair, 1)_" has a button that opens "_$list(pair, 2))
-	}
+	do $$$AssertNotTrue(##class(%DeepSee.UserLibrary.Utils).%FolderItemExists("Sleigh Board/Sleigh Board Details.dashboard"), "No details dashboard")
+	do $$$AssertEquals(##class(%Dictionary.CompiledClass).%ExistsId("CrunchCo.Monday.Page"), 0, "No separate page beside the dashboard")
 }
 
 Method TestShortLinkOpensTheDashboard()
 {
-	// http://host:port/csp/sleighboard/index.html forwards to Sam's Monday page (IRIS serves no page at the bare app root).
+	// http://host:port/csp/sleighboard/index.html forwards to the dashboard (IRIS serves no page at the bare app root).
 	set client = ""
 	do $$$AssertStatusOK(##class(CrunchCo.Test.HttpClient).Open(.client))
 	set response = client.Get(##class(CrunchCo.Dashboard.SleighBoard).HomePath())
 	do $$$AssertEquals($select($isobject(response): response.StatusCode, 1: ""), 200, "Short link answers")
 	if $isobject(response) {
 		set page = response.Data.Read(500000)
-		set viewer = ##class(CrunchCo.Monday.Page).Path()
-		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_viewer_""""), "Short link forwards to Sam's Monday page")
+		set viewer = ##class(CrunchCo.Dashboard.SleighBoard).ViewerPath()
+		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_viewer_""""), "Short link forwards to the dashboard")
 		do $$$AssertTrue(page [ ("href="""_viewer_""""), "Short link also offers a plain link")
 		do $$$AssertTrue(page '[ "<script", "Short link needs no JavaScript")
 	}
@@ -345,18 +339,42 @@ Method TestShortLinkOpensTheDashboard()
 
 Method TestPaletteApplied()
 {
-	for name = ..#DASHBOARD, ..#DETAILS {
-		set dashboard = ..Dashboard(name)
-		continue:'$isobject(dashboard)
-		do $$$AssertEquals($zconvert(dashboard.backgroundColor, "U"), "#FAFAF7", name_": snow background")
-		do $$$AssertEquals($zconvert(dashboard.titleBarColor, "U"), "#14452F", name_": pine green title bars")
-		do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#C9A227", name_": gold borders")
-		for i = 1:1:dashboard.widgets.Count() {
-			set w = dashboard.widgets.GetAt(i)
-			set expected = $select($piece(w.title, ":") = "Frost Watch": "#DCE9F2", 1: "#FFFFFF")
-			do $$$AssertEquals($zconvert(w.backgroundColor, "U"), expected, name_": widget "_i_" background")
+	set dashboard = ..Dashboard()
+	quit:'$isobject(dashboard)
+	do $$$AssertEquals($zconvert(dashboard.backgroundColor, "U"), "#F6F4EE", "Snow background")
+	do $$$AssertEquals($zconvert(dashboard.titleBarColor, "U"), "#14452F", "Pine green title bars")
+	do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#E4E0D5", "Soft card borders")
+	for i = 1:1:dashboard.widgets.Count() {
+		set w = dashboard.widgets.GetAt(i)
+		do $$$AssertEquals($zconvert(w.backgroundColor, "U"), "#FFFFFF", "Widget "_i_" is a white card")
+	}
+	do $$$AssertEquals(dashboard.widgets.GetAt(11).dataColorList, "#C9A227", "Fresh by Christmas bars in gold")
+}
+
+ClassMethod WidgetTitles() As %List
+{
+	quit $lb("Sam's Monday to-do", "Frost Watch", "Will the baskets ship?", "Near-expiry stock", "Sales orders on time", "Supplier on-time rate", "Call list", "Use it or lose it", "Pack first", "Naughty or Nice", "Fresh by Christmas", "Revenue by product")
+}
+
+ClassMethod WidgetSources() As %List
+{
+	quit $lb("MondayToDo", "WarehouseHumidity", "BasketsShip", "NearExpiryStockPct", "SalesOrdersOnTimePct", "OnTimeDelivery", "CallList", "UseOrLose", "PackFirst", "WorstSuppliers", "FreshByChristmas", "RevenueByProduct")
+}
+
+/// "" when no two widgets share a grid cell, else the first clash.
+ClassMethod Overlaps(dashboard) As %String
+{
+	set clash = ""
+	for i = 1:1:dashboard.widgets.Count() {
+		set w = dashboard.widgets.GetAt(i)
+		for r = w.homeRowL:1:(w.homeRowL + w.rowSpanL - 1) {
+			for c = w.homeColL:1:(w.homeColL + w.colSpanL - 1) {
+				set:$data(cell(r, c))&&(clash = "") clash = w.name_" and "_cell(r, c)_" at row "_r_", col "_c
+				set cell(r, c) = w.name
+			}
 		}
 	}
+	quit clash
 }
 
 Method TestEveryStatusKPIShowsText()

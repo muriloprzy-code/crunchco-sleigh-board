@@ -18,8 +18,7 @@ to choose a new password at the first login, see [First login](#first-login)):
 
 | What | Where |
 | --- | --- |
-| **Sam's Monday page (start here)** | <http://localhost:52773/csp/sleighboard/index.html> |
-| Sleigh Board dashboard (IRIS BI) | <http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard> |
+| **Sleigh Board dashboard (start here)** | <http://localhost:52773/csp/sleighboard/index.html> |
 | Next-lot and Monday to-do API, interactive docs | <http://localhost:52773/crunchco/api/v1/docs> |
 | Humidity alert (SCO issue) | SCO Issue Management, or the Frost Watch widget on the dashboard |
 | Management Portal (`SC` namespace) | <http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC> |
@@ -304,33 +303,31 @@ shows today's real humidity.
 
 **Sam's question:** on Monday morning, what needs me first?
 
-Two IRIS BI dashboards in the folder `Sleigh Board`, published by the installer (they live in code, in
-[`CrunchCo.Dashboard.SleighBoard`](src/CrunchCo/Dashboard/SleighBoard.cls), and are imported when the class
-compiles):
-
-- **Sleigh Board**, Sam's Monday morning on one screen:
-  <http://localhost:52773/csp/sleighboard/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=Sleigh%20Board/Sleigh%20Board.dashboard>.
-- **Sleigh Board Details**, the supplier rates, the pack list and two charts. The button *More: suppliers, pack list,
-  charts* on the to-do opens it, and *Back to Monday* leads back.
+One IRIS BI dashboard, **Sleigh Board**, in the folder `Sleigh Board`, published by the installer (it lives in code,
+in [`CrunchCo.Dashboard.SleighBoard`](src/CrunchCo/Dashboard/SleighBoard.cls), and is imported when the class
+compiles). The short link <http://localhost:52773/csp/sleighboard/index.html> opens it.
 
 Log in with any IRIS user of the `SC` namespace. The web application `/csp/sleighboard` grants the role
 `CrunchCo_Dashboard`, created by the installer: use of the IRIS BI portal and `SELECT` on the SCO tables, nothing more.
 
-Twelve widgets, most urgent first: 1 to 7 on the main dashboard, 8 to 12 on the details dashboard. Each title says
-the theme and what it shows:
+One screen, twelve widgets, most urgent first: Sam's Monday to-do on the left, the five status tiles on the right,
+then the lists and two charts. Each title says the theme and what it shows. The to-do, the tiles and the lists are
+IRIS BI portlets ([`CrunchCo.Dashboard.CardPortlet`](src/CrunchCo/Dashboard/CardPortlet.cls)): each draws its
+widget's KPI as a readable card ([`CrunchCo.Dashboard.Card`](src/CrunchCo/Dashboard/Card.cls)), with the value
+large and the status written out next to its color. The two charts are native IRIS BI bar charts.
 
 | # | Widget | Shows | Source |
 | --- | --- | --- | --- |
 | 1 | Sam's Monday to-do | Up to seven actions for today, each with the reason in numbers | KPI `MondayToDo` (F5) |
 | 2 | Frost Watch | Humidity now, forecast peak in the next 48 h, alert threshold, data fresh or stale, open SCO issue | KPI `WarehouseHumidity` (F3) |
-| 3 | Will the baskets ship? | Open orders due this week: ready from stock, waiting on trucks, at risk; baskets; due date | KPI `BasketsShip` (F5) |
-| 4 | Near-expiry stock | % of units expiring in fewer than 21 days, the units, the stock and the expired units | KPI `NearExpiryStockPct` |
-| 5 | Sales orders on time | % of the sales orders due that shipped complete by the committed day, with on time, due, late and pending counts | KPI `SalesOrdersOnTimePct` |
-| 6 | Call list | The five suppliers to call: trucks past their ETA, late units, days late, baskets waiting and on what | KPI `CallList` (F5) |
-| 7 | Use it or lose it | The five lots the demand plan will not use before their last shipping day | KPI `UseOrLose` (F5) |
-| 8 | Supplier on-time rate | Supplier deliveries on time, deliveries, shipments at risk and the target | KPI `OnTimeDelivery` (F1) |
-| 9 | Naughty or Nice | The five suppliers with the worst on-time rate, with average and P90 delay | KPI `WorstSuppliers` (F1) |
-| 10 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units, lot | KPI `PackFirst`, using the F2 rule |
+| 3 | Will the baskets ship? | Open orders due this week: ready from stock, waiting on trucks, at risk | KPI `BasketsShip` (F5) |
+| 4 | Near-expiry stock | % of units expiring in fewer than 21 days, with the units and the stock | KPI `NearExpiryStockPct` |
+| 5 | Sales orders on time | % of the sales orders due that shipped complete by the committed day, with late and due counts and the target | KPI `SalesOrdersOnTimePct` |
+| 6 | Supplier on-time rate | Supplier deliveries on time, deliveries and the target | KPI `OnTimeDelivery` (F1) |
+| 7 | Call list | The suppliers to call: trucks past their ETA, late units, days late, baskets waiting and on what | KPI `CallList` (F5) |
+| 8 | Use it or lose it | The lots the demand plan will not use before their last shipping day | KPI `UseOrLose` (F5) |
+| 9 | Pack first | The lot to ship next for the five products closest to expiry: expiry day, days left, units, lot | KPI `PackFirst`, using the F2 rule |
+| 10 | Naughty or Nice | The five suppliers with the worst on-time rate, with average delay and status | KPI `WorstSuppliers` (F1) |
 | 11 | Fresh by Christmas | Units by expiry bucket: Expired, Under 21 days, 21 to 45 days, Over 45 days | Cube `SleighInventory` |
 | 12 | Revenue by product | Sales order value per gift basket (USD) | SCO cube `SalesOrderLineCube` |
 
@@ -344,8 +341,8 @@ SCO's KPI API (`GET /api/SC/scbi/v1/kpi/values/{name}`):
 | `LateSalesOrders` | Late sales orders: 1,166 | `SleighSalesOrders` |
 | `HumidityAlertsOpen` | Open humidity alerts of the warehouse: 1 | `HumidityAlerts` (alert episodes) |
 
-**Status.** Every status KPI shows its state as text (OK, WARNING, CRITICAL, NO DATA) next to a lamp: green for OK,
-light red for WARNING, red for CRITICAL. Limits are settings (see [Configuration](#configuration)):
+**Status.** Every status card shows its state as text (OK, WARNING, CRITICAL, NO DATA) next to its color: green for
+OK, amber for WARNING, red for CRITICAL. Limits are settings (see [Configuration](#configuration)):
 
 | KPI | OK | WARNING | CRITICAL |
 | --- | --- | --- | --- |
@@ -377,22 +374,20 @@ set rs = ##class(%DeepSee.ResultSet).%ExecuteDirect("SELECT [Measures].[Quantity
 do rs.%Print()
 ```
 
-**IRIS BI limitations** (palette and layout):
+**IRIS BI notes** (palette and layout):
 
-- The scorecard lamp has two colors only (positive and negative values). There is no amber: WARNING is a lighter red
-  lamp, and the status is always written out.
-- Chart bar colors follow the IRIS BI theme; the widget color list is not applied to KPI charts.
+- The layout grid does not scroll and fills the browser window, so the twelve widgets share one 12 x 12 grid sized
+  for a laptop screen; a list longer than its card scrolls inside it, and every widget can be maximized from its
+  title bar.
+- The standard IRIS BI widgets (scorecards, lamps) have two colors only and no amber, so the to-do, the tiles and the
+  lists are drawn by a portlet, the IRIS BI extension point for custom widgets. Its browser files are generated by
+  IRIS when the class compiles, into the folder of the namespace's default web application, which the dashboard
+  web application therefore serves too.
 - The dashboard header shows the company name, not the dashboard title, so the header reads
   "Sleigh Board | Holiday supply chain command center".
-- Number formats in scorecards follow the browser language; the KPIs round their values (one decimal for
-  percentages) and the scorecard shows them as they are.
-- The layout grid does not scroll and fills the browser window. With twelve widgets on one 20-row grid, a laptop
-  window left some widgets showing only their header, so the widgets are split over two dashboards of 12 rows each:
-  every widget shows its rows in a browser window 800 pixels high. Every widget can also be maximized from its title bar, and the
-  scorecards scroll inside the widget.
 - IRIS serves no page at the bare application root (`/csp/sleighboard/`), so the short link names `index.html`
-  (a static page that forwards to [Sam's Monday page](#sams-monday-page)).
-- Dark mode (optional F4.10) is not delivered yet.
+  (a static page that forwards to the dashboard).
+- Dark mode (optional F4.10) is not delivered.
 
 ## Monday decisions (F5)
 
@@ -419,22 +414,6 @@ curl -u <user> "http://localhost:52773/crunchco/api/v1/monday"
 | Reorder (F5.4) | Parts on hand below the SCO minimum. Position = on hand + in transit + open purchase order units not shipped. REORDER (suggest maximum - position) when the position is below the minimum too; COVERED otherwise | 4 parts below the minimum, all covered by what is on the way |
 | Use it or lose it (F5.5) | The demand plan (quantity / days, times the recipe) eats the lots first expired, first out, until each lot's last shipping day (expiry - 21 days). What is left then is at risk. Lots whose last day is after the plan ends are not judged | e.g. 2,774 Milk Chocolate Truffles whose last shipping day is today |
 | Monday to-do (F5.6) | Up to 7 actions: humidity critical, parts that block baskets, suppliers to call, lots to use, parts to reorder; at most 2 of each kind (1 reorder). "Nothing urgent today" when nothing is due | Humidity, two calls, two use-or-lose lots |
-
-### Sam's Monday page
-
-The same decisions and numbers on one modern page, for Sam's laptop or phone, with a light and a dark theme
-(it follows the system theme the first time; the button switches it and the browser remembers the choice):
-
-<http://localhost:52773/csp/sleighboard/index.html>
-
-[`CrunchCo.Monday.Page`](src/CrunchCo/Monday/Page.cls) is a `%CSP.Page`: IRIS builds the HTML on the server, behind
-the same login as the dashboard. The to-do, the baskets of the week, the call list and use it or lose it come from
-`CrunchCo.Monday.Service` (the same view as `GET /monday`); every other number comes from the same IRIS BI KPIs as
-the dashboard, so the page, the API and the dashboard always agree. From top to bottom: *Do first today*, five
-status tiles (humidity, baskets due this week, stock near expiry, sales orders on time, suppliers on time), the call
-list and use it or lose it, Naughty or Nice and the pack list, and two bar charts (expiry buckets, revenue by
-gift basket). Each status is written out next to its color. Plain HTML and CSS; the only script switches the theme.
-The page loads no external file, font or library, so it works offline.
 
 ## Interactive API docs for any `%CSP.REST` class (Community Idea)
 
@@ -493,8 +472,8 @@ Swagger UI is Apache-2.0 licensed: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LIC
 
 ## Demo: Sam's Monday morning
 
-Open <http://localhost:52773/csp/sleighboard/index.html>: Sam's Monday page shows the steps below on one page, and
-its *IRIS BI dashboard* button opens the same numbers in the Sleigh Board dashboard.
+Open <http://localhost:52773/csp/sleighboard/index.html>: the Sleigh Board dashboard shows the steps below on one
+screen.
 
 1. **Sam's Monday to-do** answers first: protect the cookies from humidity, call Harvest Hollow Nut Co. and Cocoa
    Ridge Chocolatiers (trucks up to 7 days past their ETA; 61 baskets in 51 orders wait on their Candy Canes), use

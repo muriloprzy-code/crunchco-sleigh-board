@@ -63,6 +63,7 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 		$$$ThrowOnError(##class(CrunchCo.REST.SwaggerUI).Load(..Root()_"web/swagger-ui/"))
 		write !, "[CrunchCo] Swagger UI ", ##class(CrunchCo.REST.SwaggerUI).#VERSION, " stored"
 		$$$ThrowOnError(..WebApps())
+		$$$ThrowOnError(..RemoveOldDashboards())
 		$$$ThrowOnError(##class(CrunchCo.Humidity.Monitor).LoadFixture(..Root()_"data/humidity_fixture.csv"))
 		$$$ThrowOnError(##class(CrunchCo.Humidity.Production).Install())
 		write !, "[CrunchCo] Humidity hosts added to ", ##class(CrunchCo.Humidity.Production).#PRODUCTION
@@ -288,6 +289,16 @@ ClassMethod WebApps() As %Status
 		write !, "[CrunchCo] Web application ", path, " ready"
 	}
 	quit sc
+}
+
+/// Version 1.1.0 split the dashboard in two for a while; the Sleigh Board is one dashboard again (SDD F4.8).
+/// Remove the old second dashboard from an upgraded instance. Idempotent.
+ClassMethod RemoveOldDashboards() As %Status
+{
+	set name = "Sleigh Board/Sleigh Board Details.dashboard"
+	quit:'##class(%DeepSee.UserLibrary.Utils).%FolderItemExists(name) $$$OK
+	write !, "[CrunchCo] Removing the old dashboard ", name
+	quit ##class(%DeepSee.UserLibrary.Utils).%DeleteFolderItem(name)
 }
 
 /// Write index.html, the short link page, into the static folder of the dashboard web application. Idempotent.
