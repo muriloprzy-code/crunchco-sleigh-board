@@ -183,7 +183,7 @@ ClassMethod Bars(ByRef rows, prop As %String, prefix As %String) As %String [ Pr
 }
 
 /// All rows of a KPI, the way a dashboard loads it: rows = count, rows(n) = series name, rows(n, property) = value.
-ClassMethod Series(name As %String, Output rows) [ Private ]
+ClassMethod Series(name As %String, Output rows)
 {
 	kill rows
 	set rows = 0

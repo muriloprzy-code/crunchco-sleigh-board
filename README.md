@@ -5,7 +5,7 @@
 ## TL;DR
 
 Sleigh Board is an InterSystems IRIS app for Sam, the warehouse manager at CrunchCo Distribution.
-On one screen it answers Monday-morning questions with a ranked to-do list: will this week's gift baskets ship,
+On one page it answers Monday-morning questions with a ranked to-do list: will this week's gift baskets ship,
 which supplier to call, which stock to use before it is lost, which lot to pack first, and where humidity threatens
 the stock. It runs on the SCO Community Edition image with the contest dataset preloaded:
 
@@ -18,9 +18,10 @@ to choose a new password at the first login, see [First login](#first-login)):
 
 | What | Where |
 | --- | --- |
-| **Sleigh Board dashboard (start here)** | <http://localhost:52773/csp/sleighboard/index.html> |
+| **Sleigh Board page (start here)** | <http://localhost:52773/csp/sleighboard/index.html> |
+| Sleigh Board IRIS BI dashboard | the "IRIS BI dashboard" button in the page header |
 | Next-lot and Monday to-do API, interactive docs | <http://localhost:52773/crunchco/api/v1/docs> |
-| Humidity alert (SCO issue) | SCO Issue Management, or the Frost Watch widget on the dashboard |
+| Humidity alert (SCO issue) | SCO Issue Management, or the Humidity tab of the page |
 | Management Portal (`SC` namespace) | <http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC> |
 
 Inside: a supplier on-time KPI (F1), a next-lot API (F2), humidity alerts raised as SCO issues (F3), the
@@ -299,16 +300,36 @@ do ##class(CrunchCo.Config).Set("HumiditySourceMode", "live")
 The dataset is from 2026 and the reference date is fixed, so the recorded readings are the main demo path; live mode
 shows today's real humidity.
 
-## Sleigh Board dashboard (F4)
+## Sleigh Board page and dashboard (F4)
 
 **Sam's question:** on Monday morning, what needs me first?
 
+### The page
+
+The short link <http://localhost:52773/csp/sleighboard/index.html> opens the **Sleigh Board page**
+([`CrunchCo.Board.Home`](src/CrunchCo/Board/Home.cls)): plain HTML, CSS and JavaScript in one page served by IRIS,
+with no build step, no framework and no external request. It reads one JSON document
+([`CrunchCo.Board.Data`](src/CrunchCo/Board/Data.cls), built by [`CrunchCo.Board.Service`](src/CrunchCo/Board/Service.cls))
+from the same code as the API, the IRIS BI dashboard and the SCO Business KPIs, so the numbers are the same
+everywhere. It works on a phone too.
+
+| Tab | What Sam sees |
+| --- | --- |
+| Today | One-sentence brief of the day, five status tiles (humidity, baskets this week, near expiry, sales and suppliers on time, each with the status written out and a bar to the target), the ranked actions with their priority (Now, Today, Watch) and references (SCO issue, supplier, item, lot), the call list and the next lots to pack. "Copy the brief" copies it as text for an email or chat. |
+| Suppliers | On-time rate of every supplier against the 90% target, late and at-risk deliveries, the call list |
+| Stock | Shelf life of the stock in one stacked bar, the lot picker (F2: choose a product, see the lot to pack and why), pack first, use it or lose it |
+| Humidity | Current humidity and status, a chart of the observed reading and the 48 h forecast with the alert line, the SCO issue, the humidity-sensitive stock |
+| Sales | Baskets due this week (ready, waiting, at risk), sales orders on time, revenue by gift basket |
+
+### The IRIS BI dashboard
+
 One IRIS BI dashboard, **Sleigh Board**, in the folder `Sleigh Board`, published by the installer (it lives in code,
 in [`CrunchCo.Dashboard.SleighBoard`](src/CrunchCo/Dashboard/SleighBoard.cls), and is imported when the class
-compiles). The short link <http://localhost:52773/csp/sleighboard/index.html> opens it.
+compiles). The "IRIS BI dashboard" button in the page header opens it.
 
 Log in with any IRIS user of the `SC` namespace. The web application `/csp/sleighboard` grants the role
 `CrunchCo_Dashboard`, created by the installer: use of the IRIS BI portal and `SELECT` on the SCO tables, nothing more.
+The page and the dashboard use the same login.
 
 One screen, twelve widgets, most urgent first: Sam's Monday to-do on the left, the five status tiles on the right,
 then the lists and two charts. The short link opens the viewer embedded (`EMBED=1`, read only, no portal header), in a
@@ -478,8 +499,8 @@ Swagger UI is Apache-2.0 licensed: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LIC
 
 ## Demo: Sam's Monday morning
 
-Open <http://localhost:52773/csp/sleighboard/index.html>: the Sleigh Board dashboard shows the steps below on one
-screen.
+Open <http://localhost:52773/csp/sleighboard/index.html>: the Today tab of the Sleigh Board page answers in one
+sentence, then the steps below (the same widgets are on the IRIS BI dashboard).
 
 1. **Sam's Monday to-do** answers first: protect the cookies from humidity, call Harvest Hollow Nut Co. and Cocoa
    Ridge Chocolatiers (trucks up to 7 days past their ETA; 61 baskets in 51 orders wait on their Candy Canes), use

@@ -23,8 +23,9 @@ ClassMethod ViewerPath(dashboard As %String = {..#DASHBOARD}) As %String
 	quit ..#WEBAPP_"/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD="_$zconvert(dashboard, "O", "URL")_..#VIEWEROPTIONS
 }
 
-/// Short link to the dashboard: a static page of the web application that forwards to the viewer.
-/// IRIS serves no page at the bare application root, so the short link names index.html.
+/// Short link to the Sleigh Board: a static page of the web application that forwards to the web page
+/// (CrunchCo.Board.Home), which links to this dashboard. IRIS serves no page at the bare application root, so the
+/// short link names index.html.
 ClassMethod HomePath() As %String
 {
 	quit ..#WEBAPP_"/index.html"
@@ -45,15 +46,15 @@ ClassMethod HomeDir() As %String
 	quit ##class(%File).NormalizeDirectory(path)
 }
 
-/// The short link page: plain HTML, forwards at once and also offers the link.
+/// The short link page: plain HTML, forwards at once to the Sleigh Board page and also offers the link.
 ClassMethod HomePage() As %String
 {
-	set viewer = $zconvert(..ViewerPath(), "O", "HTML")
+	set viewer = $zconvert(##class(CrunchCo.Board.Home).Path(), "O", "HTML")
 	quit "<!DOCTYPE html>"_$char(10)_"<html lang=""en""><head><meta charset=""utf-8"">"
 		_"<meta http-equiv=""refresh"" content=""0; url="_viewer_""">"
 		_"<title>Sleigh Board</title></head>"_$char(10)
 		_"<body style=""font-family: sans-serif; background: #F3F5F4; color: #1F2A24"">"
-		_"<p>Opening the <a href="""_viewer_""">Sleigh Board dashboard</a>...</p></body></html>"_$char(10)
+		_"<p>Opening the <a href="""_viewer_""">Sleigh Board</a>...</p></body></html>"_$char(10)
 }
 
 XData Contents [ XMLNamespace = "http://www.intersystems.com/deepsee/library" ]

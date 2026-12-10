@@ -316,17 +316,17 @@ Method TestNoSecondDashboard()
 	do $$$AssertEquals(##class(%Dictionary.CompiledClass).%ExistsId("CrunchCo.Monday.Page"), 0, "No separate page beside the dashboard")
 }
 
-Method TestShortLinkOpensTheDashboard()
+Method TestShortLinkOpensTheBoard()
 {
-	// http://host:port/csp/sleighboard/index.html forwards to the dashboard (IRIS serves no page at the bare app root).
+	// http://host:port/csp/sleighboard/index.html forwards to the Sleigh Board page (IRIS serves no page at the bare app root).
 	set client = ""
 	do $$$AssertStatusOK(##class(CrunchCo.Test.HttpClient).Open(.client))
 	set response = client.Get(##class(CrunchCo.Dashboard.SleighBoard).HomePath())
 	do $$$AssertEquals($select($isobject(response): response.StatusCode, 1: ""), 200, "Short link answers")
 	if $isobject(response) {
 		set page = response.Data.Read(500000)
-		set viewer = $zconvert(##class(CrunchCo.Dashboard.SleighBoard).ViewerPath(), "O", "HTML")
-		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_viewer_""""), "Short link forwards to the dashboard")
+		set viewer = $zconvert(##class(CrunchCo.Board.Home).Path(), "O", "HTML")
+		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_viewer_""""), "Short link forwards to the Sleigh Board page")
 		do $$$AssertTrue(page [ ("href="""_viewer_""""), "Short link also offers a plain link")
 		do $$$AssertTrue(page '[ "<script", "Short link needs no JavaScript")
 	}
