@@ -146,7 +146,8 @@ XData Style [ MimeType = text/css ]
 	.tile{position:relative;padding:14px 16px 14px 18px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
 	.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--faint)}
 	.tile.info::before{background:var(--pine2)}.tile.info .value{color:var(--ink)}.tile.ok::before{background:var(--ok)}.tile.warn::before{background:var(--warn)}.tile.crit::before{background:var(--crit)}
-	.tile .label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+	.tile .label{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+	.tile .row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 	.tile .value{font-family:var(--mono);font-size:30px;font-weight:600;line-height:1.05;letter-spacing:-.5px}
 	.tile.ok .value{color:var(--pine2)}.tile.warn .value{color:var(--warnink)}.tile.crit .value{color:var(--critink)}
 	.tile .value small{font-size:15px;color:var(--muted);font-weight:500;margin-left:4px;letter-spacing:0}
@@ -279,8 +280,10 @@ XData Script [ MimeType = text/javascript ]
 	      '%"></span><span class="mark" style="left:' + clamp(target) + '%"></span></div>';
 	  }
 	  function tile(t) {
-	    return '<div class="card tile ' + (t.status ? cls(t.status) : "info") + '"><div class="label"><span>' + esc(t.label) + "</span>" + (t.status ? badge(t.status) : "") +
-	      '</div><div class="value">' + t.value + "</div>" + (t.meter || "") + '<div class="sub">' + t.sub + "</div></div>";
+	    // The label has its own line and the status sits next to the value, so the values of a row of tiles align.
+	    return '<div class="card tile ' + (t.status ? cls(t.status) : "info") + '"><div class="label" title="' + esc(t.label) + '">' + esc(t.label) +
+	      '</div><div class="row"><div class="value">' + t.value + "</div>" + (t.status ? badge(t.status) : "") + "</div>" +
+	      (t.meter || "") + '<div class="sub">' + t.sub + "</div></div>";
 	  }
 	  function card(title, hint, body, extra) {
 	    return '<section class="card' + (extra || "") + '"><div class="card-head"><div><h3>' + esc(title) + "</h3>" +
