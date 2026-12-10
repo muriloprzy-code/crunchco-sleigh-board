@@ -117,6 +117,7 @@ Method TestSupplierDeliveriesDetails()
 		do $$$AssertEquals(..Line(sql, order), expected(order), order_": details")
 	}
 	do $$$AssertEquals(..Value("SELECT COUNT(Shipment) - COUNT(DISTINCT Shipment) FROM CrunchCo_BI.SupplierDeliveries"), 0, "One row per shipment")
+	do $$$AssertEquals(..Value("SELECT COUNT(*) FROM CrunchCo_BI.SupplierDeliveries d JOIN SC_Data.SupplyShipmentLine l ON l.supplyShipmentId = d.Shipment WHERE %EXACT(d.PurchaseOrder) <> %EXACT(l.purchaseOrderId)"), 0, "Purchase orders exactly as in SCO (contest ids are lowercase)")
 	do $$$AssertEquals(..Value("SELECT COUNT(*) FROM CrunchCo_BI.SupplierDeliveries WHERE PurchaseOrder IS NULL OR Products IS NULL OR Units IS NULL OR Promised IS NULL"), 0, "Every row has its purchase order, products, units and promised date")
 	do $$$AssertEquals(..Value("SELECT COUNT(*) FROM CrunchCo_BI.SupplierDeliveries WHERE (Status = 'At risk' AND (OverdueDays IS NULL OR OverdueDays <= 0)) OR (Status <> 'At risk' AND OverdueDays IS NOT NULL)"), 0, "Days past the promised date only on rows at risk, always positive")
 }

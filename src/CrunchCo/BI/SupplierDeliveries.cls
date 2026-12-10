@@ -20,7 +20,7 @@ Class CrunchCo.BI.SupplierDeliveries [ ClassType = view, CompileAfter = (CrunchC
 	LEFT JOIN CrunchCo_Supplier_DeliveryCube.Star4281924406 t ON t.ID = f.Dx4281924406
 	LEFT JOIN SC_Data.SupplyShipment sh ON sh.ID = f.%sourceId
 	LEFT JOIN (
-		SELECT sl.supplyShipmentId AS ShipmentId, MIN(sl.purchaseOrderId) AS PurchaseOrder,
+		SELECT sl.supplyShipmentId AS ShipmentId, MIN(%EXACT(sl.purchaseOrderId)) AS PurchaseOrder,
 			REPLACE(LIST(DISTINCT p.name), ',', ', ') AS Products, SUM(sl.quantityShipped) AS Units
 		FROM SC_Data.SupplyShipmentLine sl
 		LEFT JOIN SC_Data.Product p ON p.uid = sl.productId
