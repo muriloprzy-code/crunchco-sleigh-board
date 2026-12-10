@@ -28,7 +28,7 @@ Method TestHeadline()
 	do $$$AssertTrue(..Board.headline [ "49.8% of the stock expires within 21 days", "Near-expiry share in the headline")
 }
 
-/// The page reads the same numbers as the IRIS BI dashboard and the SCO Business KPIs.
+/// The page reads the same numbers as the IRIS BI KPIs and the SCO Business KPIs.
 Method TestSameNumbersAsKPIs()
 {
 	do $$$AssertEquals(..Board.kpis.NearExpiryStockPct.%Get(0).NearExpiryPct, 49.8, "Near expiry 49.8%")
@@ -83,7 +83,7 @@ Method TestProductsForTheLotPicker()
 Method TestPageAndDataNeedLogin()
 {
 	set home = ##class(CrunchCo.Board.Home).Path()
-	set data = ##class(CrunchCo.Dashboard.SleighBoard).#WEBAPP_"/CrunchCo.Board.Data.cls"
+	set data = ##class(CrunchCo.Board.Home).#WEBAPP_"/CrunchCo.Board.Data.cls"
 	set anonymous = ##class(CrunchCo.Test.HttpClient).%New()
 	for path = home, data_"?view=board" {
 		set response = anonymous.Get(path, 0)
@@ -103,6 +103,12 @@ Method TestPageAndDataNeedLogin()
 	set api = ##class(CrunchCo.Batch.Service).NextBatch("PART003")
 	do:$isobject(lot) $$$AssertEquals(lot.batchId, api.batchId, "Same lot as the F2 service")
 	do client.Close()
+}
+
+/// A KPI that does not exist or cannot be read gives no rows, so the page shows n/a, never a made-up zero.
+Method TestUnknownKPIHasNoRows()
+{
+	do $$$AssertEquals(##class(CrunchCo.Board.Service).KPI("NoSuchKPI").%Size(), 0, "Unknown KPI: no rows")
 }
 
 /// No external request: no CDN, font or library; everything is in the page.

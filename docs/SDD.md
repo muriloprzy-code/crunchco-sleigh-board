@@ -55,7 +55,7 @@ A organização avalia complexidade e utilidade antes de aprovar a submissão, e
 | Decisão | Valor |
 | --- | --- |
 | Escopo | As 4 tarefas em um único produto (painel consome KPI, API e alerta) |
-| Painel | Dashboard nativo do IRIS BI, sem frontend próprio |
+| Painel | Página web própria servida pelo IRIS (HTML, CSS e JavaScript puro, sem build nem framework), com os cubos e KPIs do IRIS BI por trás. Até 09/12/2026 era o dashboard nativo do IRIS BI; ver as decisões de 09 e 10/12/2026 na Etapa 6 |
 | Fonte de umidade | Open-Meteo (gratuita, sem chave de API) |
 | Limite de umidade | 70% (configurável) |
 | Data de referência | 2026-12-11 (configurável) |
@@ -162,9 +162,9 @@ O produto é um único app IRIS em que as três primeiras tarefas alimentam a qu
 
 ## 5. Arquitetura e estrutura do repositório
 
-**Diagrama (em texto):** o dataset do SCO alimenta F1 (cubo e KPI de fornecedor) e F2 (API REST do próximo lote). A Open-Meteo, ou a fixture offline, alimenta F3 (produção de Interoperability para alerta de umidade). F3 abre problemas na Gestão de Problemas do SCO. F1, F2 e F3 alimentam F4, o dashboard Sleigh Board. F1, F2 e F3 ficam dentro de um único módulo IPM.
+**Diagrama (em texto):** o dataset do SCO alimenta F1 (cubo e KPI de fornecedor) e F2 (API REST do próximo lote). A Open-Meteo, ou a fixture offline, alimenta F3 (produção de Interoperability para alerta de umidade). F3 abre problemas na Gestão de Problemas do SCO. F1, F2 e F3 alimentam F4, a página Sleigh Board. F1, F2 e F3 ficam dentro de um único módulo IPM.
 
-F1, F2 e F3 são serviços independentes dentro de um único módulo IPM. O dashboard (F4) é o único consumidor dos três; a API F2 também fica disponível para uso externo. Os nomes dos pacotes abaixo são propostos e seguem o prefixo `CrunchCo`; os nomes das classes do SCO serão confirmados na Fase 0.
+F1, F2 e F3 são serviços independentes dentro de um único módulo IPM. O painel (F4, a página Sleigh Board) é o único consumidor dos três; a API F2 também fica disponível para uso externo. Os nomes dos pacotes abaixo são propostos e seguem o prefixo `CrunchCo`; os nomes das classes do SCO serão confirmados na Fase 0.
 
 ```
 crunchco-sleigh-board/
@@ -185,7 +185,8 @@ crunchco-sleigh-board/
 │   ├── Supplier/               # F1: cube, KPI
 │   ├── Batch/                  # F2: REST dispatch + service
 │   ├── Humidity/               # F3: production, BS, BO, BP, table
-│   └── Dashboard/              # F4: inventory/sales cubes, KPIs, dashboard
+│   ├── Dashboard/              # F4: inventory/sales cubes, KPIs
+│   └── Board/                  # F4: the Sleigh Board page and its data
 └── tests/CrunchCo/Test/        # %UnitTest classes per feature
 ```
 
@@ -194,7 +195,7 @@ crunchco-sleigh-board/
 1. Namespace próprio ou o do SCO: decidir na Fase 0 conforme o que a imagem do SCO permitir; documentar a escolha.
 2. A lógica de negócio fica em classes de serviço (`Batch.Service`, `Supplier.Metrics`); a API REST e os KPIs são camadas finas sobre elas, para testar sem HTTP.
 3. Configuração em uma única classe `Config`: data de referência, janela de 21 dias, limite de umidade, meta de pontualidade, modo da fonte de umidade (`offline` ou `live`).
-4. Instalação idempotente: rodar duas vezes não duplica cubos, produção ou dashboard.
+4. Instalação idempotente: rodar duas vezes não duplica cubos, produção ou aplicações web.
 
 ## 6. F1: KPI de entrega pontual do fornecedor
 
@@ -291,9 +292,9 @@ O dataset é de 2026 e a data de referência é fixa; por isso, o modo offline (
 
 **Objetivo.** Uma única tela em que Sam, na segunda-feira de manhã, vê o estado do armazém e sabe o que fazer primeiro.
 
-**SCO usado:** Cubo Analítico, KPIs de Negócio e Painel de Controle (dashboard do IRIS BI).
+**SCO usado:** Cubo Analítico e KPIs de Negócio (IRIS BI), mostrados na página Sleigh Board. Até 10/12/2026 o painel era também um dashboard do IRIS BI (Painel de Controle); ver a decisão do autor de 10/12/2026 na Etapa 6.
 
-**Nome do produto: Sleigh Board** (o "painel do trenó"), com o subtítulo "Holiday supply chain command center" sempre visível no topo do painel. Repositório sugerido: `crunchco-sleigh-board`. O concurso pede um painel, então o produto tem **uma única tela** com **8 widgets**, sem telas de detalhe (ampliado para 12 pela F5.8, com a aprovação do autor em 08/12/2026: "a ideia inicial eram 8 mas pode aumentar").
+**Nome do produto: Sleigh Board** (o "painel do trenó"), com o subtítulo "Holiday supply chain command center" sempre visível no topo do painel. Repositório sugerido: `crunchco-sleigh-board`. O concurso pede um painel, então o produto tem **uma única tela** com **8 widgets**, sem telas de detalhe (ampliado para 12 pela F5.8, com a aprovação do autor em 08/12/2026: "a ideia inicial eram 8 mas pode aumentar"). Desde 10/12/2026 a tela única é a página Sleigh Board: os widgets abaixo são blocos dela, distribuídos nas abas Today, Suppliers, Stock, Humidity e Sales.
 
 **Layout (de cima para baixo, o mais urgente primeiro)**
 
@@ -316,12 +317,12 @@ O dataset é de 2026 e a data de referência é fixa; por isso, o modo offline (
 | F4.2 | KPI `NearExpiryStockPct`: valor em estoque com validade dentro da janela, dividido pelo valor total (ou por quantidade, se não houver custo; decidir na Fase 0), exibido também com a contagem e o total | Confere com SQL de referência |
 | F4.3 | KPI `SalesOrdersOnTimePct` = pedidos de venda em dia / total de pedidos vencidos até a data de referência. **Em dia:** enviado até a data prometida. **Atrasado:** enviado depois da data prometida, ou não enviado com a data prometida já passada. Pedidos em aberto com data prometida futura ficam fora do total e aparecem à parte. Medidas `LateSalesOrders` e `OnTimeSalesOrders` exibidas junto, com meta configurável (padrão 95%). Definição final ajustada aos campos reais do SCO na Fase 0 | Confere com SQL de referência; atrasados + em dia = total; casos de borda testados (envio parcial, sem data prometida) |
 | F4.4 | Widget de receita total por produto (cubo de vendas) | Soma igual ao total geral |
-| F4.5 | Dashboard publicado automaticamente na instalação e com URL documentada no README | Abre após `docker compose up`, sem passos manuais |
+| F4.5 | Página Sleigh Board publicada automaticamente na instalação e com URL documentada no README (até 10/12/2026: dashboard do IRIS BI) | Abre após `docker compose up`, sem passos manuais |
 | F4.6 | Todo título, rótulo e legenda em inglês, com título temático e descrição clara (ver Identidade visual) | Revisão manual |
 | F4.7 | Cada KPI tem meta e cor (verde, âmbar, vermelho) com limites configuráveis, e o estado aparece também como texto | Limites documentados; estado legível sem cor |
-| F4.8 | Tela única com exatamente os 8 widgets da tabela de layout, na ordem indicada (12 com a F5.8) | Contagem e ordem conferidas na revisão |
-| F4.9 | Paleta da Identidade visual aplicada ao dashboard | Revisão visual; limitações do IRIS BI registradas no README |
-| F4.10 | **Opcional, só depois de todo o restante da Etapa 5:** modo escuro com botão para alternar. Caminho 1: tema nativo do IRIS BI, se a Fase 0 mostrar que existe. Caminho 2: página HTML simples servida pelo IRIS que embute o dashboard e troca o tema por CSS (sem React). Caminho 3: segundo dashboard escuro com link "Switch to dark mode". Paleta escura sugerida: fundo `#0F1F18`, cartões `#16291F`, texto `#F2EFE6`, com estados mais claros e a mesma regra de acessibilidade. Não usar React nem outro framework de frontend | Botão alterna sem perder dados nem estado; se nenhum caminho for viável, registrar no README e não entregar |
+| F4.8 | Tela única com os 8 widgets da tabela de layout (12 com a F5.8). Desde 10/12/2026: a página Sleigh Board, sem segunda tela nem dashboard do IRIS BI, com os 12 blocos nas abas Today, Suppliers, Stock, Humidity e Sales, nessa ordem | Teste: os 12 blocos estão na página, as abas na ordem, nenhum dashboard do IRIS BI instalado |
+| F4.9 | Paleta da Identidade visual aplicada à página, nos temas claro e escuro | Teste das cores dos dois temas; revisão visual; paletas conferidas com o validador de daltonismo |
+| F4.10 | **Opcional, só depois de todo o restante da Etapa 5:** modo escuro com botão para alternar. Caminho 1: tema nativo do IRIS BI, se a Fase 0 mostrar que existe. Caminho 2: página HTML simples servida pelo IRIS que embute o dashboard e troca o tema por CSS (sem React). Caminho 3: segundo dashboard escuro com link "Switch to dark mode". Paleta escura sugerida: fundo `#0F1F18`, cartões `#16291F`, texto `#F2EFE6`, com estados mais claros e a mesma regra de acessibilidade. Não usar React nem outro framework de frontend | Botão alterna sem perder dados nem estado; se nenhum caminho for viável, registrar no README e não entregar. **Entregue em 10/12/2026** na página Sleigh Board (caminho 2, sem dashboard embutido) |
 
 **Regra de design:** no máximo 8 widgets (12 com a F5.8); se um número não muda uma decisão de Sam, não entra.
 
@@ -360,7 +361,7 @@ O dataset é de 2026 e a data de referência é fixa; por isso, o modo offline (
 | F5.5 | "Usar ou perder": lotes elegíveis que a demanda prevista não consome antes do limite de envio **[Q23]** | Simulação testada com casos pequenos; total coerente com o estoque |
 | F5.6 | Lista do dia (Sam's Monday to-do): até 7 ações em ordem (umidade crítica, faltas, ligações, usar ou perder, reposição), no máximo 2 de cada tipo (1 de reposição) para um tipo não ocupar a lista toda; cada uma com o motivo em números; "Nothing urgent" quando não há nada | Ordem, limites e conteúdo testados; texto sempre com números |
 | F5.7 | API `GET /crunchco/api/v1/monday`: a lista do dia e o resumo das faltas em JSON, documentada no `/docs` | Testes HTTP |
-| F5.8 | Painel: novos widgets "Sam's Monday to-do" (primeiro), "Will the baskets ship?", "Call list" e "Use it or lose it", com títulos temáticos e descrição | Ordem conferida em teste; total de widgets atualizado |
+| F5.8 | Painel: novos widgets "Sam's Monday to-do" (primeiro), "Will the baskets ship?", "Call list" e "Use it or lose it", com títulos temáticos e descrição. Desde 10/12/2026, blocos da página Sleigh Board; os KPIs do IRIS BI continuam | Ordem conferida em teste; total de widgets atualizado |
 
 ## 10. Plano de implementação
 
@@ -481,7 +482,7 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 - [x] Paleta e nomes temáticos (identidade visual da seção 9), com estado sempre em texto além da cor
 - [x] F4.1 a F4.9 com testes e SQL de referência
 - [x] Registrar no README as limitações de personalização do IRIS BI, se houver
-- [ ] **Opcional, só se tudo acima estiver pronto:** modo escuro (F4.10)
+- [x] **Opcional, só se tudo acima estiver pronto:** modo escuro (F4.10), entregue em 10/12/2026 (Etapa 6)
 
 **Critério de saída:** F4.1 a F4.9 passam e o painel abre após `docker compose up`, sem passos manuais.
 
@@ -550,6 +551,8 @@ Decisão do autor (09/12/2026): o painel volta a ser **um só** (F4.8: tela úni
 
 Decisão do autor (09/12/2026, mais tarde): o concurso não limita a tecnologia da tela, e os dois concorrentes analisados usam uma página web própria, com o IRIS BI como segunda tela. Para ficar mais bonita, a tela principal passa a ser a **página Sleigh Board** (`CrunchCo.Board.Home`): HTML, CSS e JavaScript puro numa página só, sem build, sem framework e sem nenhuma requisição externa, servida pelo próprio IRIS na aplicação `/csp/sleighboard` (o login do IRIS protege a página e os dados). Os dados vêm em um JSON (`CrunchCo.Board.Data`, montado por `CrunchCo.Board.Service`) a partir do mesmo código da API, do painel IRIS BI e dos Business KPIs do SCO, então os números são iguais nas três telas. Abas: Today (manchete do dia, cinco indicadores, ações em ordem com prioridade e referências, call list, pack first), Suppliers (pontualidade por fornecedor com a meta), Stock (validade do estoque, seletor de lote F2, pack first, use it or lose it), Humidity (estado, gráfico observado e previsão com a linha de alerta, estoque sensível) e Sales (cestas da semana, receita por cesta). O painel IRIS BI continua igual e abre pelo botão "IRIS BI dashboard" do cabeçalho; o link curto `index.html` abre a página. A regra 3 do CLAUDE.md foi ajustada.
 
+Decisão do autor (10/12/2026): a organização do concurso confirmou que a tela pode ser um front end próprio. O dashboard do IRIS BI sai e fica **só a página Sleigh Board** (F4.8: tela única), com um botão de tema claro e escuro no cabeçalho (**F4.10 entregue**). O tema é definido antes de a página ser desenhada (a escolha salva no navegador, senão a preferência do sistema) e o botão só troca as variáveis de cor, sem recarregar os dados: a aba aberta e o lote escolhido continuam. Paleta escura a partir da sugestão da F4.10: fundo `#0F1F18`, cartões `#16291F`, texto `#F2EFE6`; estados verde `#3DB97A`, âmbar `#D9A53A` e vermelho `#F06A60`, com o rótulo escrito. As faixas de validade (vencido, até 21 dias, 21 a 45 dias, mais de 45 dias) foram conferidas com o validador de daltonismo nos dois temas (claro `#BF3C2D`, `#E77707`, `#CDB71E`, `#2A7C4C`; escuro `#F46B63`, `#AC5F1D`, `#BA9A0D`, `#30A576`). O gráfico de umidade usa as cores do tema e mostra o valor e a hora ao passar o mouse. Saem as classes `CrunchCo.Dashboard.SleighBoard`, `CrunchCo.Dashboard.CardPortlet` e `CrunchCo.Dashboard.Card` (as rotinas de leitura de KPI que a página usava foram para `CrunchCo.Board.Service`); o instalador apaga os dashboards antigos de instalações atualizadas, e a aplicação `/csp/sleighboard` deixa de servir páginas do IRIS BI (IRIS BI desligado nela). Os cubos e os KPIs do IRIS BI continuam: a página lê os números deles, e os Business KPIs do SCO não mudam.
+
 ### Etapa 7: Sem código (votação)
 
 **Janela:** 21 a 27/12. Não há mudança de código; só itens que não exigem alteração do aplicativo. Esta etapa é do autor, com o Claude Code apenas para rascunhos.
@@ -602,7 +605,7 @@ Instruções diretas ao agente que vai implementar. Copiar esta seção também 
 1. **Leia este spec inteiro antes de agir** e comece pela Fase 0. Não escreva código de produto antes de `docs/DATA_DISCOVERY.md` existir e o autor aprovar.
 2. **Nunca invente** nomes de tabelas, classes ou campos do SCO. Se não conseguir confirmar no ambiente, marque como suposição e pergunte.
 3. **Tudo em inglês**: código, comentários, commits, mensagens, README. Apenas este spec é em português.
-4. **Somente IRIS**: ObjectScript, SQL, IRIS BI, Interoperability, `%CSP.REST`, `%UnitTest`, IPM. Python apenas como Embedded Python no ponto definido na seção 13; sem Node ou outras linguagens no produto.
+4. **Somente IRIS**: ObjectScript, SQL, IRIS BI, Interoperability, `%CSP.REST`, `%UnitTest`, IPM. Python apenas como Embedded Python no ponto definido na seção 13; sem Node ou outras linguagens no produto. Páginas web servidas pelo IRIS podem usar HTML, CSS e JavaScript puro (decisão de 09/12/2026): sem build, sem framework, sem biblioteca ou requisição externa.
 5. **Uma fase por vez.** Ao fim de cada fase: rode os testes, atualize o README, faça um commit com mensagem clara e relate o que passou e o que ficou em aberto.
 6. **Teste primeiro** sempre que possível: escreva o teste do critério de aceite (F1.x a F4.x) e depois a implementação.
 7. **Nada de "hoje" do sistema:** use a data de referência configurável em toda regra de negócio.

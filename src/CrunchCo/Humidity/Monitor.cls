@@ -101,7 +101,7 @@ ClassMethod Evaluate(location As %String) As %String
 	quit "opened"
 }
 
-/// Current picture for a location (used by the KPI and the dashboard).
+/// Current picture for a location (used by the KPI and the Sleigh Board page).
 ClassMethod State(location As %String = {##class(CrunchCo.Config).Warehouse()}) As %DynamicObject
 {
 	set threshold = ##class(CrunchCo.Config).Get("HumidityThreshold")

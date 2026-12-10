@@ -1,4 +1,4 @@
-/// F1.4: the five worst suppliers of the configured warehouse ("Naughty or Nice" on the dashboard).
+/// F1.4: the five worst suppliers of the configured warehouse ("Naughty or Nice").
 /// One series per supplier, worst first. Suppliers without deliveries ("no data") are left out.
 Class CrunchCo.Supplier.WorstSuppliersKPI Extends %DeepSee.KPI
 {

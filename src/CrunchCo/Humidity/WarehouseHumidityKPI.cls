@@ -1,4 +1,4 @@
-/// KPI WarehouseHumidity (F3 and the Frost Watch widget of the dashboard): current and forecast humidity of the
+/// KPI WarehouseHumidity (F3, the Frost Watch of the Sleigh Board): current and forecast humidity of the
 /// configured warehouse, the threshold, the status as text and whether the data is fresh or stale.
 Class CrunchCo.Humidity.WarehouseHumidityKPI Extends %DeepSee.KPI
 {

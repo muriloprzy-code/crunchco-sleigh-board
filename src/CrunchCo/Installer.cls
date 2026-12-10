@@ -13,12 +13,12 @@ Parameter APPCUBES = "SupplierDeliveries,SleighInventory,SleighSalesOrders,Humid
 /// Web applications: path, dispatch class, description. Password and unauthenticated access are both
 /// enabled so /docs opens in a browser; the API routes still demand an IRIS login (DocsBase.RequireLogin).
 /// The application grants the namespace database role, so a user needs no extra roles.
-/// An entry without a dispatch class is the IRIS BI application of the dashboard (F4): password login only,
-/// IRIS BI enabled, and it also grants the role DASHBOARDROLE (use of %DeepSee_Portal, nothing else) so any
-/// SC user can open the dashboard.
-Parameter WEBAPPS = "/crunchco/api/v1|CrunchCo.Batch.API|Sleigh Board REST API (F2) with interactive docs at /docs,/crunchco/api/example|CrunchCo.REST.Example|Minimal example: /docs by inheriting CrunchCo.REST.DocsBase,/csp/sleighboard||Sleigh Board dashboard (F4) in IRIS BI";
+/// An entry without a dispatch class is the application of the Sleigh Board page (F4): password login only, no
+/// IRIS BI pages, and it also grants the role DASHBOARDROLE (use of IRIS BI and SELECT on SC_Data, nothing else)
+/// so any SC user can open the page.
+Parameter WEBAPPS = "/crunchco/api/v1|CrunchCo.Batch.API|Sleigh Board REST API (F2) with interactive docs at /docs,/crunchco/api/example|CrunchCo.REST.Example|Minimal example: /docs by inheriting CrunchCo.REST.DocsBase,/csp/sleighboard||Sleigh Board page (F4): the one screen for Sam";
 
-/// Role created by the installer for the dashboard web application: view dashboards only.
+/// Role created by the installer for the page web application: read only.
 Parameter DASHBOARDROLE = "CrunchCo_Dashboard";
 
 /// SCO per-file loaders for the own dataset, in dependency order.
@@ -261,7 +261,7 @@ ClassMethod WebApps() As %Status
 	quit:$$$ISERR(sc) sc
 	set sc = ..WriteHomePage()
 	quit:$$$ISERR(sc) sc
-	set homeDir = ##class(CrunchCo.Dashboard.SleighBoard).HomeDir()
+	set homeDir = ##class(CrunchCo.Board.Home).HomeDir()
 	new $namespace
 	set $namespace = "%SYS"
 	set sc = $$$OK
@@ -272,14 +272,15 @@ ClassMethod WebApps() As %Status
 		set path = $piece(app, "|"), props("DispatchClass") = $piece(app, "|", 2), props("Description") = $piece(app, "|", 3)
 		set props("NameSpace") = namespace
 		set props("Enabled") = 1
-		set bi = (props("DispatchClass") = "")
-		set props("AutheEnabled") = $select(bi: 32, 1: 96)   // 32 password + 64 unauthenticated
-		set props("DeepSeeEnabled") = bi
-		set props("MatchRoles") = ":"_role_$select(bi: ":"_..#DASHBOARDROLE, 1: "")
+		set page = (props("DispatchClass") = "")
+		set props("AutheEnabled") = $select(page: 32, 1: 96)   // 32 password + 64 unauthenticated
+		// The Sleigh Board is one web page (CrunchCo.Board.Home): no IRIS BI portal or dashboard is served.
+		set props("DeepSeeEnabled") = 0
+		set props("MatchRoles") = ":"_role_$select(page: ":"_..#DASHBOARDROLE, 1: "")
 		set props("CookiePath") = path_"/"
 		set props("IsNameSpaceDefault") = 0
-		// The dashboard application also serves index.html, the short link to the main dashboard.
-		set:bi props("Path") = homeDir, props("ServeFiles") = 1
+		// The page application also serves index.html, the short link to the page.
+		set:page props("Path") = homeDir, props("ServeFiles") = 1
 		if ##class(Security.Applications).Exists(path) {
 			set sc = ##class(Security.Applications).Modify(path, .props)
 		} else {
@@ -291,32 +292,36 @@ ClassMethod WebApps() As %Status
 	quit sc
 }
 
-/// Version 1.1.0 split the dashboard in two for a while; the Sleigh Board is one dashboard again (SDD F4.8).
-/// Remove the old second dashboard from an upgraded instance. Idempotent.
+/// The Sleigh Board used to be an IRIS BI dashboard (split in two for a while in version 1.1.0); since 2026-12-10 it
+/// is one web page (SDD F4.8). Remove the old dashboards from an upgraded instance. Idempotent.
 ClassMethod RemoveOldDashboards() As %Status
 {
-	set name = "Sleigh Board/Sleigh Board Details.dashboard"
-	quit:'##class(%DeepSee.UserLibrary.Utils).%FolderItemExists(name) $$$OK
-	write !, "[CrunchCo] Removing the old dashboard ", name
-	quit ##class(%DeepSee.UserLibrary.Utils).%DeleteFolderItem(name)
+	set sc = $$$OK
+	for name = "Sleigh Board/Sleigh Board Details.dashboard", "Sleigh Board/Sleigh Board.dashboard" {
+		continue:'##class(%DeepSee.UserLibrary.Utils).%FolderItemExists(name)
+		write !, "[CrunchCo] Removing the old dashboard ", name
+		set sc = $system.Status.AppendStatus(sc, ##class(%DeepSee.UserLibrary.Utils).%DeleteFolderItem(name))
+	}
+	quit sc
 }
 
-/// Write index.html, the short link page, into the static folder of the dashboard web application. Idempotent.
+/// Write index.html, the short link page, into the static folder of the page web application. Idempotent.
 ClassMethod WriteHomePage() As %Status
 {
-	set dir = ##class(CrunchCo.Dashboard.SleighBoard).HomeDir()
+	set dir = ##class(CrunchCo.Board.Home).HomeDir()
 	quit:'##class(%File).CreateDirectoryChain(dir) $$$ERROR($$$GeneralError, "Cannot create "_dir)
 	set file = ##class(%Stream.FileCharacter).%New()
 	set sc = file.LinkToFile(dir_"index.html")
 	quit:$$$ISERR(sc) sc
 	set file.TranslateTable = "UTF8"
 	do file.Clear()
-	do file.Write(##class(CrunchCo.Dashboard.SleighBoard).HomePage())
+	do file.Write(##class(CrunchCo.Board.Home).HomePage())
 	quit file.%Save()
 }
 
-/// Create the dashboard role: use of the IRIS BI portal and SELECT on the SCO tables (schema SC_Data), which the
-/// F1 supplier metrics and the Pack first KPI read with dynamic SQL. Read only: no other privilege. Idempotent.
+/// Create the role of the Sleigh Board page: use of IRIS BI (the page reads its KPIs and cubes as the logged-in
+/// user) and SELECT on the SCO tables (schema SC_Data), which the F1 supplier metrics and the Pack first KPI read
+/// with dynamic SQL. Read only: no other privilege. Idempotent.
 ClassMethod DashboardRole() As %Status
 {
 	set sc = ..CreateDashboardRole()
@@ -331,7 +336,7 @@ ClassMethod CreateDashboardRole() As %Status [ Private ]
 	new $namespace
 	set $namespace = "%SYS"
 	quit:##class(Security.Roles).Exists(..#DASHBOARDROLE) $$$OK
-	quit ##class(Security.Roles).Create(..#DASHBOARDROLE, "Sleigh Board: view the IRIS BI dashboard", "%DeepSee_Portal:U")
+	quit ##class(Security.Roles).Create(..#DASHBOARDROLE, "Sleigh Board: view the Sleigh Board page", "%DeepSee_Portal:U")
 }
 
 /// Role named after the resource of the namespace's default globals database (e.g. %DB_SC).

@@ -1,4 +1,4 @@
-/// F4: Sleigh Board dashboard (SDD section 9, acceptance F4.1 to F4.9).
+/// F4: the Sleigh Board (SDD section 9, acceptance F4.1 to F4.10): cubes and KPIs, and the page that shows them.
 /// Expected values come from reference SQL written here, independently of the cubes, KPIs and services.
 /// Rules (decisions Q3, Q4, Q8, Q16 to Q19):
 /// - Stock buckets at the reference date: Expired (day < ref), Under 21 days (ref <= day < ref + 21),
@@ -16,8 +16,6 @@ Parameter OWN = "LOC-TEST-001";
 Parameter INVCUBE = "SleighInventory";
 
 Parameter SALESCUBE = "SleighSalesOrders";
-
-Parameter DASHBOARD = "Sleigh Board/Sleigh Board.dashboard";
 
 Property Saved As %String [ MultiDimensional ];
 
@@ -135,7 +133,7 @@ Method TestSalesOrdersKPIMatchesSQL()
 
 /// The sales order cube is rebuilt by the installer and after a reference date change. While it builds, every
 /// query on it fails with "Cube is locked for rebuilding", so the build must be short: one grouped query for all
-/// ship dates, not one query per order (that took minutes and left the dashboard locked on a fresh install).
+/// ship dates, not one query per order (that took minutes and left the cube locked on a fresh install).
 Method TestSalesCubeBuildsQuickly()
 {
 	set start = $zhorolog
@@ -252,134 +250,85 @@ Method TestFreshByChristmasBuckets()
 	do $$$AssertEquals($listtostring(got), $listtostring(expected), "Four buckets in order: Expired, Under 21, 21 to 45, Over 45")
 }
 
-// ---------- F4.5 to F4.9 dashboard ----------
+// ---------- F4.5 to F4.10 the Sleigh Board page ----------
 
-Method TestDashboardPublished()
+/// F4.5: the page is installed with the app and opens after login; the short link
+/// http://host:port/csp/sleighboard/index.html forwards to it (IRIS serves no page at the bare app root).
+Method TestPagePublished()
 {
-	set dashboard = ..Dashboard()
-	do $$$AssertTrue($isobject(dashboard), "Dashboard "_..#DASHBOARD_" exists after installation")
-	quit:'$isobject(dashboard)
-	do $$$AssertEquals(dashboard.title, "Sleigh Board", "Title")
-	do $$$AssertTrue(dashboard.companyName [ "Holiday supply chain command center", "Subtitle always visible in the header")
 	set client = ""
 	do $$$AssertStatusOK(##class(CrunchCo.Test.HttpClient).Open(.client))
-	set response = client.Get(##class(CrunchCo.Dashboard.SleighBoard).ViewerPath())
-	do $$$AssertEquals($select($isobject(response): response.StatusCode, 1: ""), 200, "Viewer URL opens")
-	do:$isobject(response) $$$AssertTrue(response.Data.Read(500000) [ "Sleigh Board", "Viewer shows the dashboard")
-	do client.Close()
-}
-
-/// F4.8 and F5.8: one screen, twelve widgets in reading order (the to-do first, then the status tiles, the lists and
-/// the two charts), each with a plain description, laid out on a 12 x 12 grid so that nothing ends below the screen.
-Method TestWidgetsInOrder()
-{
-	set dashboard = ..Dashboard()
-	quit:'$isobject(dashboard)
-	set titles = ..WidgetTitles(), sources = ..WidgetSources()
-	do $$$AssertEquals(dashboard.gridRows, 12, "Grid is 12 rows high")
-	do $$$AssertEquals(dashboard.gridCols, 12, "Grid is 12 columns wide")
-	do $$$AssertEquals(dashboard.widgets.Count(), 12, "Exactly 12 widgets")
-	set lastPos = -1
-	for i = 1:1:dashboard.widgets.Count() {
-		set w = dashboard.widgets.GetAt(i)
-		do $$$AssertTrue($piece(w.title, ":") = $listget(titles, i), "Widget "_i_" is "_$listget(titles, i)_": "_w.title)
-		do $$$AssertTrue($length($zstrip($piece(w.title, ":", 2, *), "<>W")) > 10, "Widget "_i_" title has a plain description")
-		do $$$AssertEquals(w.dataSource, $listget(sources, i)_".kpi", "Widget "_i_" data source")
-		set pos = (w.homeRowL * 100) + w.homeColL
-		do $$$AssertTrue(pos > lastPos, "Widget "_i_" comes after the previous one on screen (row "_w.homeRowL_", col "_w.homeColL_")")
-		set lastPos = pos
-		do $$$AssertTrue(w.rowSpanL >= 2, "Widget "_i_" is at least 2 grid rows high ("_w.rowSpanL_")")
-		do $$$AssertTrue((w.homeRowL + w.rowSpanL) <= 12, "Widget "_i_" ends inside the grid")
-		do $$$AssertTrue((w.homeColL + w.colSpanL) <= 12, "Widget "_i_" ends inside the grid width")
-	}
-	do $$$AssertEquals(..Overlaps(dashboard), "", "No two widgets overlap")
-}
-
-/// Every widget is an IRIS BI portlet that draws its widget's KPI as a readable card: the to-do, the status tiles,
-/// the lists and the two bar charts.
-Method TestCardsArePortlets()
-{
-	set dashboard = ..Dashboard()
-	quit:'$isobject(dashboard)
-	set sources = ..WidgetSources()
-	for i = 1:1:dashboard.widgets.Count() {
-		set w = dashboard.widgets.GetAt(i), kpi = $listget(sources, i)
-		do $$$AssertEquals(w.type, "portlet", "Widget "_i_" ("_kpi_") is a portlet")
-		do $$$AssertEquals(w.subtype, "CrunchCo.Dashboard.CardPortlet", "Widget "_i_" uses the Sleigh Board card")
-		do $$$AssertEquals(w.properties.GetAt("KPI"), kpi, "Widget "_i_" card draws its own KPI")
-	}
-}
-
-Method TestNoSecondDashboard()
-{
-	do $$$AssertNotTrue(##class(%DeepSee.UserLibrary.Utils).%FolderItemExists("Sleigh Board/Sleigh Board Details.dashboard"), "No details dashboard")
-	do $$$AssertEquals(##class(%Dictionary.CompiledClass).%ExistsId("CrunchCo.Monday.Page"), 0, "No separate page beside the dashboard")
-}
-
-Method TestShortLinkOpensTheBoard()
-{
-	// http://host:port/csp/sleighboard/index.html forwards to the Sleigh Board page (IRIS serves no page at the bare app root).
-	set client = ""
-	do $$$AssertStatusOK(##class(CrunchCo.Test.HttpClient).Open(.client))
-	set response = client.Get(##class(CrunchCo.Dashboard.SleighBoard).HomePath())
+	set response = client.Get(##class(CrunchCo.Board.Home).Path())
+	do $$$AssertEquals($select($isobject(response): response.StatusCode, 1: ""), 200, "The page opens after login")
+	do:$isobject(response) $$$AssertTrue(response.Data.Read(500000) [ "<h1>Sleigh Board</h1>", "It is the Sleigh Board")
+	set response = client.Get(##class(CrunchCo.Board.Home).HomePath())
 	do $$$AssertEquals($select($isobject(response): response.StatusCode, 1: ""), 200, "Short link answers")
 	if $isobject(response) {
 		set page = response.Data.Read(500000)
-		set viewer = $zconvert(##class(CrunchCo.Board.Home).Path(), "O", "HTML")
-		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_viewer_""""), "Short link forwards to the Sleigh Board page")
-		do $$$AssertTrue(page [ ("href="""_viewer_""""), "Short link also offers a plain link")
+		set target = $zconvert(##class(CrunchCo.Board.Home).Path(), "O", "HTML")
+		do $$$AssertTrue(page [ ("http-equiv=""refresh"" content=""0; url="_target_""""), "Short link forwards to the Sleigh Board page")
+		do $$$AssertTrue(page [ ("href="""_target_""""), "Short link also offers a plain link")
 		do $$$AssertTrue(page '[ "<script", "Short link needs no JavaScript")
 	}
 	do client.Close()
 }
 
-/// The dashboard opens without the portal header, read only.
-Method TestViewerOpensEmbedded()
+/// F4.8: one screen. The Sleigh Board is the page alone: no IRIS BI dashboard is installed and the page links to
+/// none; its tabs come in reading order, today first, and the 12 blocks of the layout (SDD section 9, with F5.8)
+/// are on it.
+Method TestOneScreen()
 {
-	set path = ##class(CrunchCo.Dashboard.SleighBoard).ViewerPath()
-	for option = "EMBED=1", "NOMODIFY=1", "RESIZE=0", "WORKLISTS=0" {
-		do $$$AssertTrue(path [ ("&"_option), "Viewer option "_option)
+	for name = "Sleigh Board/Sleigh Board.dashboard", "Sleigh Board/Sleigh Board Details.dashboard" {
+		do $$$AssertNotTrue(##class(%DeepSee.UserLibrary.Utils).%FolderItemExists(name), "No IRIS BI dashboard "_name)
 	}
+	do $$$AssertEquals(##class(%Dictionary.CompiledClass).%ExistsId("CrunchCo.Dashboard.SleighBoard"), 0, "No dashboard class")
+	do $$$AssertEquals(##class(%Dictionary.CompiledClass).%ExistsId("CrunchCo.Monday.Page"), 0, "No second page")
+	set tabs = "[""today"", ""Today""], [""suppliers"", ""Suppliers""], [""stock"", ""Stock""], [""humidity"", ""Humidity""], [""sales"", ""Sales""]"
+	set script = ##class(CrunchCo.Board.Home).XData("Script")
+	do $$$AssertTrue(script [ tabs, "Tabs in order: Today, Suppliers, Stock, Humidity, Sales")
+	// Layout block (SDD) = title on the page: to-do, Frost Watch, near-expiry, sales and supplier on time, pack
+	// first, Naughty or Nice, Fresh by Christmas, revenue, baskets, call list, use it or lose it.
+	set titles = $listbuild("What to do first", "Frost Watch", "Near expiry", "Sales on time", "Suppliers on time", "Pack first",
+		"On-time delivery by supplier", "Shelf life of the stock", "Revenue by gift basket", "Baskets this week", "Call list", "Use it or lose it")
+	do $$$AssertEquals($listlength(titles), 12, "Twelve blocks")
+	for i = 1:1:$listlength(titles) {
+		do $$$AssertTrue(script [ $list(titles, i), "Block on the page: "_$list(titles, i))
+	}
+	do $$$AssertNotTrue(##class(CrunchCo.Board.Home).Html() [ "_DeepSee", "The page links to no IRIS BI page")
+	do $$$AssertNotTrue(##class(CrunchCo.Board.Service).Board().%IsDefined("dashboard"), "The page data names no other screen")
 }
 
+/// F4.9: the palette of the visual identity, as CSS variables of the page, in a light and a dark theme; the
+/// humidity chart takes its colors from the theme too.
 Method TestPaletteApplied()
 {
-	set dashboard = ..Dashboard()
-	quit:'$isobject(dashboard)
-	do $$$AssertEquals($zconvert(dashboard.backgroundColor, "U"), "#F3F5F4", "Light gray background")
-	do $$$AssertEquals($zconvert(dashboard.titleBarColor, "U"), "#FFFFFF", "White title bars")
-	do $$$AssertEquals($zconvert(dashboard.titleBarTextColor, "U"), "#1F2A24", "Dark title text")
-	do $$$AssertEquals($zconvert(dashboard.widgetBordersColor, "U"), "#E3E7E5", "Soft card borders")
-	for i = 1:1:dashboard.widgets.Count() {
-		set w = dashboard.widgets.GetAt(i)
-		do $$$AssertEquals($zconvert(w.backgroundColor, "U"), "#FFFFFF", "Widget "_i_" is a white card")
+	set style = ##class(CrunchCo.Board.Home).XData("Style")
+	set light = $piece(style, ":root[data-theme=dark]"), dark = $piece($piece(style, ":root[data-theme=dark]{", 2), "}")
+	for pair = "bg:#F4F6F5", "card:#FFFFFF", "ink:#1F2A24", "ok:#2E7D4F", "warn:#B7791F", "crit:#C0392B" {
+		do $$$AssertTrue(light [ ("--"_pair_";"), "Light theme --"_pair)
 	}
-}
-
-ClassMethod WidgetTitles() As %List
-{
-	quit $lb("Sam's Monday to-do", "Frost Watch", "Will the baskets ship?", "Near-expiry stock", "Sales orders on time", "Supplier on-time rate", "Call list", "Use it or lose it", "Pack first", "Naughty or Nice", "Fresh by Christmas", "Revenue by product")
-}
-
-ClassMethod WidgetSources() As %List
-{
-	quit $lb("MondayToDo", "WarehouseHumidity", "BasketsShip", "NearExpiryStockPct", "SalesOrdersOnTimePct", "OnTimeDelivery", "CallList", "UseOrLose", "PackFirst", "WorstSuppliers", "FreshByChristmas", "RevenueByProduct")
-}
-
-/// "" when no two widgets share a grid cell, else the first clash.
-ClassMethod Overlaps(dashboard) As %String
-{
-	set clash = ""
-	for i = 1:1:dashboard.widgets.Count() {
-		set w = dashboard.widgets.GetAt(i)
-		for r = w.homeRowL:1:(w.homeRowL + w.rowSpanL - 1) {
-			for c = w.homeColL:1:(w.homeColL + w.colSpanL - 1) {
-				set:$data(cell(r, c))&&(clash = "") clash = w.name_" and "_cell(r, c)_" at row "_r_", col "_c
-				set cell(r, c) = w.name
-			}
-		}
+	for pair = "bg:#0F1F18", "card:#16291F", "ink:#F2EFE6", "ok:#3DB97A", "warn:#D9A53A", "crit:#F06A60" {
+		do $$$AssertTrue(dark [ ("--"_pair_";"), "Dark theme --"_pair)
 	}
-	quit clash
+	set chart = $piece($piece(##class(CrunchCo.Board.Home).XData("Script"), "function chart()", 2), "function hoverChart(")
+	do $$$AssertTrue(chart [ "<svg class=""chart""", "Humidity chart found")
+	do $$$AssertNotTrue((chart [ "fill=""#") || (chart [ "stroke=""#") || (chart [ "fill:#"), "The chart has no fixed color")
+}
+
+/// F4.10: a button switches between the light and the dark theme without losing data or state. The theme is a
+/// data-theme attribute set before the page is drawn (the saved choice, else the system setting); the button only
+/// changes that attribute and keeps the choice, so the open tab and the chosen lot stay as they are.
+Method TestDarkModeButton()
+{
+	set html = ##class(CrunchCo.Board.Home).Html()
+	do $$$AssertTrue(html [ "<button class=""btn theme"" id=""theme""", "The header has the theme button")
+	set boot = $find(html, "localStorage.getItem(""sleighboard.theme"")"), style = $find(html, "<style>")
+	do $$$AssertTrue(boot && (boot < style), "The saved theme is applied before the style, so the page never flashes")
+	do $$$AssertTrue(html [ "prefers-color-scheme: dark", "Without a saved choice, the system setting decides")
+	set toggle = $piece($piece(##class(CrunchCo.Board.Home).XData("Script"), "function setTheme(", 2), "function themeButton(")
+	do $$$AssertTrue(toggle [ "setAttribute(""data-theme"", t)", "The button switches the data-theme attribute")
+	do $$$AssertTrue(toggle [ "localStorage.setItem(THEME, t)", "and keeps the choice")
+	do $$$AssertNotTrue((toggle [ "load()") || (toggle [ "render()") || (toggle [ "reload"), "without reloading the data or redrawing the tab")
 }
 
 Method TestEveryStatusKPIShowsText()
@@ -393,7 +342,7 @@ Method TestEveryStatusKPIShowsText()
 	}
 }
 
-/// The dashboard measures are also SCO Business KPIs (SCO KPI API), with the same numbers as the dashboard KPIs.
+/// The page measures are also SCO Business KPIs (SCO KPI API), with the same numbers as the IRIS BI KPIs.
 Method TestSCOBusinessKPIs()
 {
 	for name = "NearExpiryStock", "LateSalesOrders", "HumidityAlertsOpen" {
@@ -409,19 +358,19 @@ Method TestSCOBusinessKPIs()
 	do $$$AssertEquals($select($isobject(details): details.baseValue, 1: ""), $list(near, 2), "SCO NearExpiryStock: all units")
 	set late = ..KPI("SalesOrdersOnTimePct", $lb("LateSalesOrders"))
 	set value = ##class(SC.Core.API.KPI.KpiApiImpl).GetKpiValue("LateSalesOrders")
-	do $$$AssertEquals($select($isobject(value): value.values.%Get(0).value, 1: ""), $list(late, 1), "SCO LateSalesOrders = late orders on the dashboard (1,166)")
+	do $$$AssertEquals($select($isobject(value): value.values.%Get(0).value, 1: ""), $list(late, 1), "SCO LateSalesOrders = late orders on the page (1,166)")
 	set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT COUNT(*) FROM CrunchCo_Humidity.Episode WHERE LocationId = ? AND ClosedAt IS NULL", ##class(CrunchCo.Config).Warehouse())
 	do rs.%Next()
 	set value = ##class(SC.Core.API.KPI.KpiApiImpl).GetKpiValue("HumidityAlertsOpen")
 	do $$$AssertEquals($select($isobject(value): value.values.%Get(0).value, 1: ""), rs.%GetData(1), "SCO HumidityAlertsOpen = open alert episodes of the warehouse")
 }
 
-Method TestDashboardRoleReadsSCOOnly()
+Method TestPageRoleReadsSCOOnly()
 {
-	// The widgets run as the logged-in user: F1 metrics and Pack first read SCO tables with dynamic SQL.
-	// The dashboard web application grants CrunchCo_Dashboard: SELECT on SC_Data, nothing more.
+	// The page reads its KPIs as the logged-in user: F1 metrics and Pack first read SCO tables with dynamic SQL.
+	// The page web application grants CrunchCo_Dashboard: SELECT on SC_Data, nothing more, and serves no IRIS BI page.
 	set role = ##class(CrunchCo.Installer).#DASHBOARDROLE, user = "crunchco_f4_"_$job
-	set path = ##class(CrunchCo.Dashboard.SleighBoard).#WEBAPP
+	set path = ##class(CrunchCo.Board.Home).#WEBAPP
 	new $namespace
 	set $namespace = "%SYS"
 	do ##class(Security.Users).Delete(user)
@@ -431,8 +380,8 @@ Method TestDashboardRoleReadsSCOOnly()
 	}
 	do $$$AssertEquals($SYSTEM.SQL.Security.CheckPrivilege(user, 1, "SC_Data.ProductInventory", "u", "SC"), 0, role_" cannot UPDATE SCO data")
 	set app = ##class(Security.Applications).%OpenId(path)
-	do $$$AssertTrue($isobject(app) && app.DeepSeeEnabled, "Dashboard web application has IRIS BI enabled")
-	do:$isobject(app) $$$AssertTrue(app.MatchRoles.GetAt(1) [ (":"_role), "Dashboard web application grants "_role)
+	do $$$AssertTrue($isobject(app) && 'app.DeepSeeEnabled, "The page web application serves no IRIS BI page")
+	do:$isobject(app) $$$AssertTrue(app.MatchRoles.GetAt(1) [ (":"_role), "The page web application grants "_role)
 	do ##class(Security.Users).Delete(user)
 }
 
@@ -491,13 +440,6 @@ Method KPI(name As %String, props As %List) As %List
 	set sc = $classmethod(class, "%GetKPIValueArray", name, .values, props)
 	do $$$AssertStatusOK(sc, name_" computes")
 	quit $get(values(1))
-}
-
-Method Dashboard(name As %String = {..#DASHBOARD}) As %DeepSee.Dashboard.Definition
-{
-	set dashboard = ##class(%DeepSee.UserLibrary.Utils).%OpenFolderItem(name, .sc)
-	do $$$AssertStatusOK(sc, "Dashboard opens")
-	quit dashboard
 }
 
 ClassMethod RunMDX(mdx As %String, Output sc As %Status) As %DeepSee.ResultSet

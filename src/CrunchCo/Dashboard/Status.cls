@@ -1,4 +1,4 @@
-/// Status bands shared by the dashboard KPIs (F4.7): the status is always a word (OK, WARNING, CRITICAL,
+/// Status bands shared by the Sleigh Board KPIs (F4.7): the status is always a word (OK, WARNING, CRITICAL,
 /// NO DATA), never only a color. Health is the same as a number for the scorecard lamp, which has two colors
 /// (green for positive values, red for negative, strength = size of the value): OK 1, WARNING -0.5, CRITICAL -1.
 Class CrunchCo.Dashboard.Status

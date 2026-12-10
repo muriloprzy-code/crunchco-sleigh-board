@@ -1,7 +1,7 @@
 /// F5 (SDD section 9b): Sam's Monday decisions for the configured warehouse at the reference date.
 /// Reads SCO with embedded SQL (read only), applies the rules in CrunchCo.Monday.Planner and returns one object:
 /// the to-do list (F5.6), will the baskets ship (F5.2), the call list (F5.3), reorder (F5.4) and use it or lose
-/// it (F5.5). Used by the API (GET /monday, F5.7) and the dashboard widgets (F5.8).
+/// it (F5.5). Used by the API (GET /monday, F5.7), the Sleigh Board page and its IRIS BI KPIs (F5.8).
 /// <example>
 /// write ##class(CrunchCo.Monday.Service).Monday().%ToJSON()
 /// </example>

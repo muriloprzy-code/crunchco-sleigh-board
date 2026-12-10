@@ -4,7 +4,7 @@
     <Module>
       <Name>crunchco-sleigh-board</Name>
       <Version>1.1.0</Version>
-      <Description>Sleigh Board: holiday supply chain command center for InterSystems Supply Chain Orchestrator (supplier on-time KPI, next-expiring lot API, humidity alerts, warehouse dashboard).</Description>
+      <Description>Sleigh Board: holiday supply chain command center for InterSystems Supply Chain Orchestrator (supplier on-time KPI, next-expiring lot API, humidity alerts, one-page warehouse board with light and dark themes).</Description>
       <Keywords>supply chain,SCO,IRIS BI,KPI,REST,interoperability</Keywords>
       <Author>
         <Person>Murilo Przybyloviecz</Person>

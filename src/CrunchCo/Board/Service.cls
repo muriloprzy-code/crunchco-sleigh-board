@@ -1,10 +1,10 @@
-/// The Sleigh Board web page (CrunchCo.Board.Home) reads all its numbers from here, in one JSON document.
+/// The Sleigh Board page (CrunchCo.Board.Home) reads all its numbers from here, in one JSON document.
 /// Nothing is computed twice: the Monday view (F5), the supplier metrics (F1), the humidity state (F3) and the
-/// dashboard KPIs (F4) are the same code the API, the IRIS BI dashboard and the SCO Business KPIs use. Read only.
+/// IRIS BI KPIs (F4) are the same code the API and the SCO Business KPIs use. Read only.
 Class CrunchCo.Board.Service
 {
 
-/// KPIs shown on the page, read the way a dashboard widget reads them.
+/// KPIs shown on the page, read the way an IRIS BI widget reads them (%OnLoadKPI).
 Parameter KPIS = "NearExpiryStockPct,SalesOrdersOnTimePct,OnTimeDelivery,PackFirst,FreshByChristmas,RevenueByProduct";
 
 /// The whole page: reference date, warehouse, headline, Monday view, KPIs, suppliers and humidity.
@@ -19,8 +19,7 @@ ClassMethod Board() As %DynamicObject
 		"kpis": {},
 		"suppliers": (##class(CrunchCo.Supplier.Metrics).SupplierStats()),
 		"humidity": (..Humidity(warehouse)),
-		"products": (..Products(monday)),
-		"dashboard": (##class(CrunchCo.Dashboard.SleighBoard).ViewerPath())
+		"products": (..Products(monday))
 	}
 	for i = 1:1:$length(..#KPIS, ",") {
 		set name = $piece(..#KPIS, ",", i)
@@ -29,7 +28,7 @@ ClassMethod Board() As %DynamicObject
 	// Each action keeps its reason in full; "reason" drops the ids meant for systems, shown as chips instead.
 	set iter = monday.actions.%GetIterator()
 	while iter.%GetNext(, .action) {
-		set action.reason = ##class(CrunchCo.Dashboard.Card).Readable(action.detail)
+		set action.reason = ..Readable(action.detail)
 	}
 	set board.headline = ..Headline(board)
 	quit board
@@ -53,11 +52,25 @@ ClassMethod Headline(board As %DynamicObject) As %String
 	quit $zconvert($extract(parts), "U")_$extract(parts, 2, *)_"."
 }
 
-/// All rows of a KPI as [{name, property: value, ...}].
+/// The reason of an action without the parts meant for systems (SCO issue ids, lot ids): the page shows those as
+/// chips under the reason, and the full text as its tooltip.
+ClassMethod Readable(why As %String) As %String
+{
+	set out = ""
+	for i = 1:1:$length(why, "; ") {
+		set part = $piece(why, "; ", i)
+		continue:(part [ "SCO issue ")||($extract(part, 1, 4) = "lot ")
+		set out = out_$select(out = "": "", 1: "; ")_part
+	}
+	quit out
+}
+
+/// All rows of a KPI as [{name, property: value, ...}]. An unknown KPI or one that cannot be read gives [], so the
+/// page shows n/a, never a made-up zero.
 ClassMethod KPI(name As %String) As %DynamicArray
 {
 	set out = []
-	do ##class(CrunchCo.Dashboard.Card).Series(name, .rows)
+	do ..Series(name, .rows)
 	for i = 1:1:$get(rows) {
 		set row = {"name": (rows(i))}
 		set prop = ""
@@ -69,6 +82,28 @@ ClassMethod KPI(name As %String) As %DynamicArray
 		do out.%Push(row)
 	}
 	quit out
+}
+
+/// The rows of an IRIS BI KPI, read the way a dashboard widget reads them (%OnLoadKPI): rows = count,
+/// rows(i) = series name, rows(i, property) = value.
+ClassMethod Series(name As %String, Output rows)
+{
+	kill rows
+	set rows = 0
+	set class = ##class(%DeepSee.Utils).%GetKPIClass(name)
+	quit:class=""
+	set kpi = $classmethod(class, "%New")
+	quit:$$$ISERR(kpi.%OnLoadKPI())
+	set rows = kpi.%seriesCount
+	for i = 1:1:rows {
+		set rows(i) = $get(kpi.%seriesNames(i))
+		set prop = ""
+		for {
+			set prop = $order(kpi.%data(i, prop), 1, value)
+			quit:prop=""
+			set rows(i, prop) = value
+		}
+	}
 }
 
 /// The warehouse as SCO names it.

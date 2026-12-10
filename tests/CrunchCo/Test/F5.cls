@@ -425,7 +425,7 @@ Method TestRestMonday()
 	do client.Close()
 }
 
-// ---------- F5.8 dashboard KPIs ----------
+// ---------- F5.8 KPIs of the Sleigh Board ----------
 
 Method TestToDoKPI()
 {
