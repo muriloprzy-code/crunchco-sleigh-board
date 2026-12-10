@@ -173,6 +173,7 @@ crunchco-sleigh-board/
 ├── docker-compose.yml          # SCO image + app, one command
 ├── README.md                   # English, TL;DR first
 ├── CLAUDE.md                   # section 12 of this spec
+├── bi/                         # Power BI report, theme and screenshot (BI bonus)
 ├── docs/
 │   ├── DATA_DISCOVERY.md       # phase 0 output
 │   ├── openapi.yaml
@@ -186,7 +187,8 @@ crunchco-sleigh-board/
 │   ├── Batch/                  # F2: REST dispatch + service
 │   ├── Humidity/               # F3: production, BS, BO, BP, table
 │   ├── Dashboard/              # F4: inventory/sales cubes, KPIs
-│   └── Board/                  # F4: the Sleigh Board page and its data
+│   ├── Board/                  # F4: the Sleigh Board page and its data
+│   └── BI/                     # SQL views of the cubes for Power BI (BI bonus)
 └── tests/CrunchCo/Test/        # %UnitTest classes per feature
 ```
 
@@ -375,7 +377,7 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 | 3 | F2 (API do próximo lote) e documentação interativa | Ideia da Comunidade (4) | 12 a 14/12 |
 | 4 | F3 (alerta de umidade) | — | 14 a 16/12 |
 | 5 | F4 (painel Sleigh Board) | — | 16 a 18/12 |
-| 6 | Polimento, publicação e congelamento do código | IPM (parte 2), demo online (2, opcional) | 18 a 20/12 |
+| 6 | Polimento, publicação e congelamento do código | IPM (parte 2), demo online (2, opcional), BI (3, decidido em 10/12) | 18 a 20/12 |
 | 7 | Sem código: vídeo, artigos, pesquisa e provas no README | Vídeo (3), artigos (2 + 1), pesquisa (1) | 21 a 27/12 |
 
 **Folga:** o código congela em 20/12 às 23h59 (leste dos EUA, ou seja, 01h59 de 21/12 em São Paulo). Planejar terminar o código em 19/12 e usar o último dia só para correções.
@@ -507,6 +509,7 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 - [x] Rodar todos os testes e conferir o checklist de entrega da seção 11
 - [ ] Opcional: demo online no Developer Cloud, com URL e credenciais no README
 - [x] Reconferir a ideia DPI-I-767 e fechar a Tabela de Bônus com provas e `+`
+- [x] Bônus de BI: relatório do Power BI sobre views SQL dos cubos, com testes (decisão de 10/12/2026)
 - [ ] Congelar o código até 20/12 às 23h59 (horário do leste dos EUA)
 
 **Critério de saída:** checklist da seção 11 completo e app aprovado para o concurso.
@@ -552,6 +555,8 @@ Decisão do autor (09/12/2026): o painel volta a ser **um só** (F4.8: tela úni
 Decisão do autor (09/12/2026, mais tarde): o concurso não limita a tecnologia da tela, e os dois concorrentes analisados usam uma página web própria, com o IRIS BI como segunda tela. Para ficar mais bonita, a tela principal passa a ser a **página Sleigh Board** (`CrunchCo.Board.Home`): HTML, CSS e JavaScript puro numa página só, sem build, sem framework e sem nenhuma requisição externa, servida pelo próprio IRIS na aplicação `/csp/sleighboard` (o login do IRIS protege a página e os dados). Os dados vêm em um JSON (`CrunchCo.Board.Data`, montado por `CrunchCo.Board.Service`) a partir do mesmo código da API, do painel IRIS BI e dos Business KPIs do SCO, então os números são iguais nas três telas. Abas: Today (manchete do dia, cinco indicadores, ações em ordem com prioridade e referências, call list, pack first), Suppliers (pontualidade por fornecedor com a meta), Stock (validade do estoque, seletor de lote F2, pack first, use it or lose it), Humidity (estado, gráfico observado e previsão com a linha de alerta, estoque sensível) e Sales (cestas da semana, receita por cesta). O painel IRIS BI continua igual e abre pelo botão "IRIS BI dashboard" do cabeçalho; o link curto `index.html` abre a página. A regra 3 do CLAUDE.md foi ajustada.
 
 Decisão do autor (10/12/2026): a organização do concurso confirmou que a tela pode ser um front end próprio. O dashboard do IRIS BI sai e fica **só a página Sleigh Board** (F4.8: tela única), com um botão de tema claro e escuro no cabeçalho (**F4.10 entregue**). O tema é definido antes de a página ser desenhada (a escolha salva no navegador, senão a preferência do sistema) e o botão só troca as variáveis de cor, sem recarregar os dados: a aba aberta e o lote escolhido continuam. Paleta escura a partir da sugestão da F4.10: fundo `#0F1F18`, cartões `#16291F`, texto `#F2EFE6`; estados verde `#3DB97A`, âmbar `#D9A53A` e vermelho `#F06A60`, com o rótulo escrito. As faixas de validade (vencido, até 21 dias, 21 a 45 dias, mais de 45 dias) foram conferidas com o validador de daltonismo nos dois temas (claro `#BF3C2D`, `#E77707`, `#CDB71E`, `#2A7C4C`; escuro `#F46B63`, `#AC5F1D`, `#BA9A0D`, `#30A576`). O gráfico de umidade usa as cores do tema e mostra o valor e a hora ao passar o mouse. Saem as classes `CrunchCo.Dashboard.SleighBoard`, `CrunchCo.Dashboard.CardPortlet` e `CrunchCo.Dashboard.Card` (as rotinas de leitura de KPI que a página usava foram para `CrunchCo.Board.Service`); o instalador apaga os dashboards antigos de instalações atualizadas, e a aplicação `/csp/sleighboard` deixa de servir páginas do IRIS BI (IRIS BI desligado nela). Os cubos e os KPIs do IRIS BI continuam: a página lê os números deles, e os Business KPIs do SCO não mudam.
+
+Decisão do autor (10/12/2026, mais tarde): o bônus **Visualização de BI (3 pontos) passa a Sim**, com o Power BI Desktop que o autor já tem instalado; o pedido substitui o "Não" da seção 13. Do lado do produto, só IRIS: quatro views SQL somente leitura no schema `CrunchCo_BI` (`CrunchCo.BI.Stock`, `SalesOrders`, `SupplierDeliveries` e `Revenue`), instaladas com o pacote, dão nomes legíveis às tabelas de fato e de dimensão dos cubos `SleighInventory`, `SleighSalesOrders`, `SupplierDeliveries` e do `SalesOrderLineCube` do SCO, cujas colunas têm nomes gerados pelo IRIS BI (`Dx…`, `Mx…`). Os testes `CrunchCo.Test.BI`, escritos antes das views, conferem que elas têm linhas, só colunas legíveis e os números dos KPIs da página; se os nomes gerados mudarem, eles falham. O Power BI é um cliente fora do container, como o navegador: o relatório `bi/SleighBoard.pbix` (uma página 1280 x 720, tema `bi/SleighBoard-theme.json`, imagem `bi/SleighBoard.png`) lê as views pelo conector ODBC com o driver `InterSystems IRIS ODBC35` (o Power BI Desktop 2.160 não lista um conector do InterSystems IRIS, só o do Health Insight) e usa os parâmetros `IrisServer` (`localhost`) e `IrisPort` (1990, a porta do Sleigh Board ao lado do setup do concurso; nas portas padrão, 1972). Os filtros da página limitam o estoque e as entregas ao armazém `LOC-WARE-001`, como a página Sleigh Board, e os números batem com ela (49,8%, 63,2%, 82,8% e US$ 361.968). O arquivo guarda os dados do último refresh, então abre sem IRIS e sem login. Para atualizar, o IRIS exige usuário e senha em toda conexão SQL; o Power BI guarda as credenciais na máquina, nunca no arquivo. A instalação com um comando não muda.
 
 ### Etapa 7: Sem código (votação)
 
@@ -619,7 +624,7 @@ Instruções diretas ao agente que vai implementar. Copiar esta seção também 
 
 ## 13. Bônus de tecnologia
 
-Os bônus saíram em 04/12/2026: até 29 pontos em 12 categorias. Este spec mira cerca de 26. Só vale o que estiver na **Tabela de Bônus do README**; pedido por Discord, e-mail, mensagem ou comentário não conta. Depois de 20/12 não há mais mudança de código (só correções críticas a critério dos organizadores, sem nova funcionalidade); vídeo, artigos e pesquisa podem ser adicionados até 27/12.
+Os bônus saíram em 04/12/2026: até 29 pontos em 12 categorias. Este spec mira cerca de 29 (26 até a decisão de 10/12/2026 de fazer o bônus de BI). Só vale o que estiver na **Tabela de Bônus do README**; pedido por Discord, e-mail, mensagem ou comentário não conta. Depois de 20/12 não há mais mudança de código (só correções críticas a critério dos organizadores, sem nova funcionalidade); vídeo, artigos e pesquisa podem ser adicionados até 27/12.
 
 | Bônus | Pts | Decisão | O que entregar | Prazo |
 | --- | --- | --- | --- | --- |
@@ -634,7 +639,7 @@ Os bônus saíram em 04/12/2026: até 29 pontos em 12 categorias. Este spec mira
 | 1º artigo na Comunidade | 2 | Sim | Artigo sobre o SCO (ex.: o KPI de fornecedor ou a escolha do próximo lote) | Até 27/12 |
 | 2º artigo | 1 | Sim | Tradução do 1º artigo para o português | Até 27/12 |
 | Responder à pesquisa | 1 | Sim | Pesquisa do concurso sobre criar conteúdo com o SCO | Até 27/12 |
-| Visualização de BI | 3 | **Não** | Só Power BI ou Tableau contam (a organização confirmou que Superset e Metabase não valem, e o BI nativo do IRIS também não conta). Exige licença e configuração fora do container | — |
+| Visualização de BI | 3 | Sim (decisão de 10/12/2026; antes era Não) | Só Power BI ou Tableau contam (a organização confirmou que Superset e Metabase não valem, e o BI nativo do IRIS também não conta). Relatório do Power BI Desktop (`bi/SleighBoard.pbix`) por ODBC sobre views SQL dos cubos (`CrunchCo_BI`); o cliente e o driver ODBC ficam fora do container. Ver a decisão de 10/12/2026 na Etapa 6 | Código, 20/12 |
 
 **Python embarcado: onde e como.** O cálculo das estatísticas de atraso por fornecedor (atraso médio e percentil 90 em dias) é um método em Embedded Python (`Language = python`), chamado pelo serviço do F1. As regras de negócio críticas (F2, janela de 21 dias, alertas) seguem em ObjectScript. Resultado verificável contra o SQL de referência. Confirmar na Fase 0 que a imagem do SCO traz Embedded Python.
 
@@ -682,4 +687,4 @@ Se a ideia deixar de ser elegível na Fase 0, a segunda opção é o carregador 
 | Second article on Developer Community |  |  |
 | Video |  |  |
 
-Para cada bônus pedido: link ou evidência na coluna Proof e um `+` na coluna Added. As linhas dos bônus não pedidos ficam em branco, e a linha de BI fica sempre em branco.
+Para cada bônus pedido: link ou evidência na coluna Proof e um `+` na coluna Added. As linhas dos bônus não pedidos ficam em branco.

@@ -22,10 +22,12 @@ to choose a new password at the first login, see [First login](#first-login)):
 | Next-lot and Monday to-do API, interactive docs | <http://localhost:52773/crunchco/api/v1/docs> |
 | Humidity alert (SCO issue) | SCO Issue Management, or the Humidity tab of the page |
 | Management Portal (`SC` namespace) | <http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC> |
+| Power BI report | [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop, see [Power BI report](#power-bi-report-business-intelligence) |
 
 Inside: a supplier on-time KPI (F1), a next-lot API (F2), humidity alerts raised as SCO issues (F3), the
 Sleigh Board page in a light or dark theme (F4), Sam's Monday decisions built on the basket recipes, demand plan and stock limits (F5),
-and interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767).
+interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767), and a Power BI report on SQL views of the
+same IRIS BI cubes.
 
 ## Sam's problem and the solution
 
@@ -514,6 +516,46 @@ with no deliveries, a partial delivery, shipments at risk, an inconsistent shipm
 10 and exactly 21 days, a zero-quantity lot and ties on expiration day and quantity. It uses the contest CSV layout and
 is loaded by SCO's own loaders. Sam's views filter on `WarehouseLocationId`, so it never mixes with the contest data.
 
+## Power BI report (Business Intelligence)
+
+![Sleigh Board report in Power BI Desktop](bi/SleighBoard.png)
+
+[`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) is a one-page Power BI Desktop report on Sleigh Board data: near
+expiry, sales on time, suppliers on time and total revenue, the shelf life of the stock, sales orders by result,
+on-time delivery by supplier and revenue by gift basket. It reads the same IRIS BI cubes as the Sleigh Board page,
+so the numbers are the same (contest data: 49.8%, 63.2%, 82.8%, $361,968).
+
+**What IRIS provides.** Four read-only SQL views in the schema `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)),
+installed with the package, give the cube facts readable column names (the cube tables use generated names such as
+`Dx3945174905`). Any ODBC or JDBC client can read them; `CrunchCo.Test.BI` checks them against the page's KPIs.
+
+| View | One row per | Columns |
+| --- | --- | --- |
+| `CrunchCo_BI.Stock` | lot (cube `SleighInventory`) | Location, Product, ExpiryBucket, BucketOrder, Units |
+| `CrunchCo_BI.SalesOrders` | sales order (cube `SleighSalesOrders`) | Result, OrderStatus, OnTime, Late, Pending |
+| `CrunchCo_BI.SupplierDeliveries` | supplier delivery (cube `SupplierDeliveries`, F1) | Location, Supplier, Status, OnTime, Late, AtRisk, Counted, LateDays |
+| `CrunchCo_BI.Revenue` | sales order line (SCO cube `SalesOrderLineCube`) | GiftBasket, Units, Revenue |
+
+**Open the report.** Open `bi/SleighBoard.pbix` in Power BI Desktop (free from Microsoft, Windows; made with
+version 2.160). The data of the last refresh is saved in the file, so the report opens without IRIS and without a
+login.
+
+**Refresh it from your IRIS.**
+
+1. Install the 64-bit InterSystems IRIS ODBC driver on the same machine. It comes with an InterSystems IRIS
+   install; see [ODBC driver packages](https://intersystems-community.github.io/iris-driver-distribution/odbc.html)
+   for the other sources. Power BI lists it as `InterSystems IRIS ODBC35`.
+2. The report connects to `localhost` on port 1990, the port of the start next to the contest setup (see
+   [Installation](#docker-compose-recommended)). If you started Sleigh Board on the default ports, set the parameter
+   `IrisPort` to 1972 in Home > Transform data > Edit parameters (`IrisServer` for another host), then Apply changes.
+3. Home > Refresh. IRIS asks for a login on every SQL connection, so when Power BI asks for the ODBC credentials,
+   choose Database and enter an IRIS user of the `SC` namespace and its password (see [First login](#first-login)).
+   Power BI keeps them on your machine, not in the file (File > Options and settings > Data source settings).
+
+Filters on the report page keep the stock and the supplier deliveries to the warehouse `LOC-WARE-001`, as on the
+Sleigh Board page; the views also hold the test warehouse of the [own dataset](#own-dataset). The report theme is
+[`bi/SleighBoard-theme.json`](bi/SleighBoard-theme.json) (View > Themes > Browse for themes, for a new report).
+
 ## How to run the tests
 
 With the stack running:
@@ -553,7 +595,7 @@ taken before coding. Main points so far:
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
 | Build Your Own Dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
-| Business Intelligence Visualization |  |  |
+| Business Intelligence Visualization | [Power BI report](#power-bi-report-business-intelligence): [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop over ODBC, on the SQL views `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)) of the IRIS BI cubes, with the Sleigh Board page's numbers, checked in `CrunchCo.Test.BI`; [screenshot](bi/SleighBoard.png) | + |
 | Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
 | Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data, plus a `weather-mock` container that stands in for Open-Meteo as the external humidity source; `./scripts/test.sh` tests it | + |
 | IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |

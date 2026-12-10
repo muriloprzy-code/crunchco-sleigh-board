@@ -1,0 +1,38 @@
+{
+  "name": "Sleigh Board",
+  "dataColors": ["#1F6B42", "#BF3C2D", "#E77707", "#CDB71E", "#2A7C4C", "#14452F", "#66736C", "#B7791F"],
+  "firstLevelElements": "#1F2A24",
+  "secondLevelElements": "#66736C",
+  "thirdLevelElements": "#E3E7E5",
+  "fourthLevelElements": "#84918A",
+  "background": "#FFFFFF",
+  "secondaryBackground": "#F0F3F1",
+  "tableAccent": "#1F6B42",
+  "good": "#2E7D4F",
+  "neutral": "#B7791F",
+  "bad": "#C0392B",
+  "maximum": "#14452F",
+  "center": "#CDB71E",
+  "minimum": "#F0F3F1",
+  "textClasses": {
+    "callout": { "fontFace": "Segoe UI Semibold", "fontSize": 26, "color": "#1F2A24" },
+    "title": { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#1F2A24" },
+    "header": { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#1F2A24" },
+    "label": { "fontFace": "Segoe UI", "fontSize": 10, "color": "#66736C" }
+  },
+  "visualStyles": {
+    "page": {
+      "*": {
+        "background": [{ "color": { "solid": { "color": "#F4F6F5" } }, "transparency": 0 }],
+        "outspace": [{ "color": { "solid": { "color": "#F4F6F5" } }, "transparency": 0 }]
+      }
+    },
+    "*": {
+      "*": {
+        "background": [{ "show": true, "color": { "solid": { "color": "#FFFFFF" } }, "transparency": 0 }],
+        "border": [{ "show": true, "color": { "solid": { "color": "#E3E7E5" } }, "radius": 14 }],
+        "title": [{ "fontColor": { "solid": { "color": "#1F2A24" } } }]
+      }
+    }
+  }
+}
