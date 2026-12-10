@@ -525,21 +525,36 @@ is loaded by SCO's own loaders. Sam's views filter on `WarehouseLocationId`, so 
 
 ![Sleigh Board report in Power BI Desktop](bi/SleighBoard.png)
 
-[`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) is a one-page Power BI Desktop report on Sleigh Board data: near
-expiry, sales on time, suppliers on time and total revenue, the shelf life of the stock, sales orders by result,
-on-time delivery by supplier and revenue by gift basket. It reads the same IRIS BI cubes as the Sleigh Board page,
-so the numbers are the same (contest data: 49.8%, 63.2%, 82.8%, $361,968).
+[`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) is a Power BI Desktop report on Sleigh Board data, with two pages.
+
+- **Overview** (above): near expiry, sales on time, suppliers on time and total revenue, the shelf life of the stock,
+  sales orders by result, on-time delivery by supplier and revenue by gift basket. It reads the same IRIS BI cubes as
+  the Sleigh Board page, so the numbers are the same (contest data: 49.8%, 63.2%, 82.8%, $361,968).
+- **Supplier follow-up** (below) helps Sam decide whom to call. Sam picks a supplier in the list, or clicks its column
+  in *At risk by supplier*, and the page shows that supplier's on-time rate, late deliveries, average days late and
+  what is at risk: every order or shipment past its promised date that has not arrived, with purchase order,
+  products, units, promised and expected dates and days overdue, most overdue first. Its late deliveries come below.
+  The list filters everything but the chart, which keeps comparing all suppliers. These are the F1 numbers for each
+  supplier: Golden Oven Bakery has 63.7% on time, 106 late deliveries, 2.8 days late on average and 5 at risk, 1 to
+  5 days overdue.
+
+![Supplier follow-up page in Power BI Desktop, with Golden Oven Bakery selected](bi/SleighBoard-suppliers.png)
 
 **What IRIS provides.** Four read-only SQL views in the schema `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)),
 installed with the package, give the cube facts readable column names (the cube tables use generated names such as
-`Dx3945174905`). Any ODBC or JDBC client can read them; `CrunchCo.Test.BI` checks them against the page's KPIs.
+`Dx3945174905`). Any ODBC or JDBC client can read them; `CrunchCo.Test.BI` checks them against the page's KPIs and
+against F1's numbers for each supplier.
 
 | View | One row per | Columns |
 | --- | --- | --- |
 | `CrunchCo_BI.Stock` | lot (cube `SleighInventory`) | Location, Product, ExpiryBucket, BucketOrder, Units |
 | `CrunchCo_BI.SalesOrders` | sales order (cube `SleighSalesOrders`) | Result, OrderStatus, OnTime, Late, Pending |
-| `CrunchCo_BI.SupplierDeliveries` | supplier delivery (cube `SupplierDeliveries`, F1) | Location, Supplier, Status, OnTime, Late, AtRisk, Counted, LateDays |
+| `CrunchCo_BI.SupplierDeliveries` | supplier delivery (cube `SupplierDeliveries`, F1), and open purchase order past its promised date with no shipment | Location, Supplier, Status, OnTime, Late, AtRisk, Counted, LateDays, Shipment, PurchaseOrder, Products, Units, Promised, Arrived, Expected, OverdueDays |
 | `CrunchCo_BI.Revenue` | sales order line (SCO cube `SalesOrderLineCube`) | GiftBasket, Units, Revenue |
+
+Like F1, `CrunchCo_BI.SupplierDeliveries` counts an open purchase order that is past its promised date and has no
+shipment as at risk. `OverdueDays` is counted up to the configured reference date, which SQL reads as
+`CrunchCo.Config_ReferenceDate()`.
 
 Each table of the report imports one of these views over ODBC (the Revenue table in Power BI's TMDL view):
 
@@ -549,7 +564,7 @@ Each table of the report imports one of these views over ODBC (the Revenue table
 version 2.160). The data of the last refresh is saved in the file, so the report opens without IRIS and without a
 login.
 
-![The report in Power BI Desktop, with the four tables read from IRIS in the Data pane](bi/PowerBI-Desktop.png)
+![The report in Power BI Desktop: its two pages, and the four tables read from IRIS in the Data pane](bi/PowerBI-Desktop.png)
 
 **Refresh it from your IRIS.**
 
@@ -563,7 +578,7 @@ login.
    choose Database and enter an IRIS user of the `SC` namespace and its password (see [First login](#first-login)).
    Power BI keeps them on your machine, not in the file (File > Options and settings > Data source settings).
 
-Filters on the report page keep the stock and the supplier deliveries to the warehouse `LOC-WARE-001`, as on the
+Filters on the report pages keep the stock and the supplier deliveries to the warehouse `LOC-WARE-001`, as on the
 Sleigh Board page; the views also hold the test warehouse of the [own dataset](#own-dataset). The report theme is
 [`bi/SleighBoard-theme.json`](bi/SleighBoard-theme.json) (View > Themes > Browse for themes, for a new report).
 
@@ -606,7 +621,7 @@ taken before coding. Main points so far:
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
 | Build Your Own Dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
-| Business Intelligence Visualization | [Power BI report](#power-bi-report-business-intelligence): [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop over ODBC, on the SQL views `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)) of the IRIS BI cubes, with the Sleigh Board page's numbers, checked in `CrunchCo.Test.BI`; screenshots: [report](bi/SleighBoard.png), [Power BI Desktop](bi/PowerBI-Desktop.png), [ODBC query](bi/PowerBI-ODBC-query.png) | + |
+| Business Intelligence Visualization | [Power BI report](#power-bi-report-business-intelligence): [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop over ODBC, on the SQL views `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)) of the IRIS BI cubes, with the Sleigh Board page's numbers; interactive page *Supplier follow-up*: pick a supplier, see what is at risk and its late deliveries, decide whom to call; numbers checked against the KPIs and F1 in `CrunchCo.Test.BI`; screenshots: [overview](bi/SleighBoard.png), [supplier follow-up](bi/SleighBoard-suppliers.png), [Power BI Desktop](bi/PowerBI-Desktop.png), [ODBC query](bi/PowerBI-ODBC-query.png) | + |
 | Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
 | Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data, plus a `weather-mock` container that stands in for Open-Meteo as the external humidity source; `./scripts/test.sh` tests it | + |
 | IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
