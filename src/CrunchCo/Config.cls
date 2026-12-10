@@ -109,8 +109,8 @@ ClassMethod Warehouse() As %String
 	quit ..Get("WarehouseLocationId")
 }
 
-/// Reference date as a $HOROLOG day number.
-ClassMethod ReferenceDate() As %Integer
+/// Reference date as a $HOROLOG day number. In SQL (views of CrunchCo_BI): CAST(CrunchCo.Config_ReferenceDate() AS DATE).
+ClassMethod ReferenceDate() As %Integer [ SqlProc ]
 {
 	quit $zdateh(..Get("ReferenceDate"), 3)
 }
