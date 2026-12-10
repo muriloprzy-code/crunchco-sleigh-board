@@ -301,6 +301,11 @@ do ##class(CrunchCo.Config).Set("HumiditySourceMode", "live")
 The dataset is from 2026 and the reference date is fixed, so the recorded readings are the main demo path; live mode
 shows today's real humidity.
 
+The TLS configuration verifies Open-Meteo's certificate with the system CA certificates that stay valid for at least
+another year, which the installer copies to `<install dir>/mgr/crunchco-sleigh-board/ca-certificates.pem`. About a
+minute after it starts, IRIS checks the certificates of every TLS configuration and raises an alert for an expired one.
+The image's own bundle has a root that expired on 2026-11-27, and that alert made the container unhealthy.
+
 ## Sleigh Board page (F4)
 
 **Sam's question:** on Monday morning, what needs me first?

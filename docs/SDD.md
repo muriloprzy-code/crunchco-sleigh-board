@@ -474,6 +474,7 @@ O trabalho tem **8 etapas** (Etapa N = Fase N em todo o documento), numeradas de
 - Consultas da mesma localização são serializadas (lock), para a primeira consulta do instalador não colidir com a da produção.
 - Adicionar hosts à produção em execução encerra a transação aberta pelo IPM; o instalador restaura o nível da transação.
 - Modo live conferido uma vez contra a Open-Meteo real (HTTPS, configuração SSL `CrunchCo Open-Meteo`).
+- Correção (10/12/2026): cerca de um minuto depois de subir, o IRIS confere os certificados de todas as configurações SSL e gera um alerta grave (severidade 3) para um certificado expirado. A configuração `CrunchCo Open-Meteo` usava o pacote do sistema (`/etc/ssl/certs/ca-certificates.crt`), e nele há uma raiz que expirou em 27/11/2026 (Entrust Root Certification Authority). O estado do IRIS ia para "alert", o `/irisHealth.sh` falhava e o container ficava "unhealthy" por vários minutos a cada início (o app seguia funcionando). Agora o instalador grava em `<mgr>/crunchco-sleigh-board/ca-certificates.pem` só os certificados do sistema válidos por mais um ano (`CADAYS`) e aponta a configuração para esse arquivo; a verificação do servidor continua ligada, e uma instalação antiga que ainda use o pacote do sistema é migrada. Teste `CrunchCo.Test.F3:TestTLSCertificatesValid`; HTTPS real para a Open-Meteo conferido com o novo arquivo (HTTP 200, 49 leituras). A data do certificado usa o relógio de propósito, porque o IRIS confere pelo relógio, não pela data de referência.
 
 ### Etapa 5: F4 (painel Sleigh Board)
 

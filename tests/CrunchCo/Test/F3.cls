@@ -230,6 +230,34 @@ Method TestProductionHostsInstalled()
 	do $$$AssertEquals(##class(Ens.Director).GetActiveProductionName(), "SC.Core.BP.SCDefaultProduction", "SCO production is running")
 }
 
+/// The TLS configuration of live mode verifies the server with a CA file in which no certificate expires within a
+/// year. IRIS checks the certificates of every TLS configuration and raises an alert for an expired one, which made
+/// the container unhealthy: the image's system bundle has a root that expired on 2026-11-27. Real time on purpose:
+/// IRIS checks against the clock, not the reference date.
+Method TestTLSCertificatesValid()
+{
+	new $namespace
+	set $namespace = "%SYS"
+	set sc = ##class(Security.SSLConfigs).Get("CrunchCo Open-Meteo", .props)
+	do $$$AssertStatusOK(sc, "TLS configuration exists")
+	quit:$$$ISERR(sc)
+	do $$$AssertEquals(props("VerifyPeer"), 1, "Verifies the server")
+	set file = props("CAFile")
+	do $$$AssertTrue(##class(%File).Exists(file), "CA file exists: "_file)
+	set h = $ztimestamp, limit = $zdatetime(($piece(h, ",") + 365)_","_$piece(h, ",", 2), 3, 1)
+	set stream = ##class(%Stream.FileCharacter).%New(), stream.Filename = file
+	set count = 0, early = "", pem = ""
+	while 'stream.AtEnd {
+		set line = $zstrip(stream.ReadLine(), ">W"), pem = pem_line_$char(10)
+		set:(line = "-----BEGIN CERTIFICATE-----") pem = line_$char(10)
+		continue:(line '= "-----END CERTIFICATE-----")
+		set count = count + 1, until = $system.Encryption.X509GetField(pem, "ValidityNotAfter")
+		set:'(until ]] limit) early = early_" "_until
+	}
+	do $$$AssertTrue(count > 100, "CA file has the system CA certificates: "_count)
+	do $$$AssertEquals(early, "", "No CA certificate expires within a year")
+}
+
 Method TestPollThroughProduction()
 {
 	do $$$AssertStatusOK(##class(CrunchCo.Config).Set("WarehouseLocationId", ..#LOC))
