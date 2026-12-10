@@ -541,9 +541,15 @@ installed with the package, give the cube facts readable column names (the cube 
 | `CrunchCo_BI.SupplierDeliveries` | supplier delivery (cube `SupplierDeliveries`, F1) | Location, Supplier, Status, OnTime, Late, AtRisk, Counted, LateDays |
 | `CrunchCo_BI.Revenue` | sales order line (SCO cube `SalesOrderLineCube`) | GiftBasket, Units, Revenue |
 
+Each table of the report imports one of these views over ODBC (the Revenue table in Power BI's TMDL view):
+
+![Power Query source of the Revenue table: Odbc.DataSource with the InterSystems IRIS ODBC driver, schema CrunchCo_BI, view Revenue](bi/PowerBI-ODBC-query.png)
+
 **Open the report.** Open `bi/SleighBoard.pbix` in Power BI Desktop (free from Microsoft, Windows; made with
 version 2.160). The data of the last refresh is saved in the file, so the report opens without IRIS and without a
 login.
+
+![The report in Power BI Desktop, with the four tables read from IRIS in the Data pane](bi/PowerBI-Desktop.png)
 
 **Refresh it from your IRIS.**
 
@@ -600,7 +606,7 @@ taken before coding. Main points so far:
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
 | Build Your Own Dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
-| Business Intelligence Visualization | [Power BI report](#power-bi-report-business-intelligence): [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop over ODBC, on the SQL views `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)) of the IRIS BI cubes, with the Sleigh Board page's numbers, checked in `CrunchCo.Test.BI`; [screenshot](bi/SleighBoard.png) | + |
+| Business Intelligence Visualization | [Power BI report](#power-bi-report-business-intelligence): [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop over ODBC, on the SQL views `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)) of the IRIS BI cubes, with the Sleigh Board page's numbers, checked in `CrunchCo.Test.BI`; screenshots: [report](bi/SleighBoard.png), [Power BI Desktop](bi/PowerBI-Desktop.png), [ODBC query](bi/PowerBI-ODBC-query.png) | + |
 | Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
 | Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data, plus a `weather-mock` container that stands in for Open-Meteo as the external humidity source; `./scripts/test.sh` tests it | + |
 | IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
