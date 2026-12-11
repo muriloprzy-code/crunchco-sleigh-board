@@ -5,7 +5,51 @@ contest dataset loaded with `SC.Core.Util.DataLoader.LoadData`. Found during Sta
 Status: BUG-1 and BUG-2 are claimed in the README Bonus Table. All three were reproduced again on a clean
 install (`docker compose up -d --build`) on 2026-12-08 with the same results.
 
+## Reproduce BUG-1 and BUG-2 from a terminal
+
+A fresh SCO Community Edition container and the official contest dataset are enough; nothing of Sleigh Board is
+needed. Checked again on 2026-12-10 on a new container.
+
+```bash
+git clone https://github.com/isc-chlangle/sc-developer-contest-setup.git
+docker run -d --name sco-bug containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
+docker exec sco-bug iris qlist     # repeat until it says "running" (about a minute)
+docker cp sc-developer-contest-setup/dataset sco-bug:/tmp/dataset
+docker exec -it sco-bug iris session IRIS -U SC
+```
+
+In the IRIS terminal that opens, load the data with SCO's own loader:
+
+```objectscript
+do ##class(SC.Core.Util.DataLoader).LoadData("/tmp/dataset/")
+```
+
+**BUG-1.** The order below was shipped on its committed day, nine hours after midnight, and SCO counts it as late:
+
+```objectscript
+do ##class(%SQL.Statement).%ExecDirect(,"SELECT o.committedShipDate, s.actualShipDate FROM SC_Data.SalesOrder o, SC_Data.SalesShipmentLine l, SC_Data.SalesShipment s WHERE l.salesOrderId = o.uid AND s.uid = l.salesShipmentId AND o.uid = '007084a5-e611-4390-84a6-bc30a333521a'").%Display()
+write ##class(SC.Core.Util.CubeUtil).getSOLateShipHours("007084a5-e611-4390-84a6-bc30a333521a")
+do ##class(%DeepSee.Utils).%BuildCube("SalesOrderCube")
+do ##class(%DeepSee.ResultSet).%ExecuteDirect("SELECT [Measures].[%COUNT] ON 0, [latestShipVsCommitted].[H1].[status].Members ON 1 FROM [SalesOrderCube]").%Print()
+```
+
+Result: committed `2026-12-07 00:00:00`, shipped `2026-12-07 09:00:00`; `getSOLateShipHours` returns `9`, above the
+8-hour limit of the cube, so the order is `Late`. The cube shows OnTime 1,287, Late 1,933, Unknown 400; compared by
+day, 1,145 are late.
+
+**BUG-2.** `salesShipments.csv` has 139 rows with `TransportMode` and 270 with `LatestCoordinate`
+(`supplyShipments.csv`: 55 and 110); after the load both columns are empty:
+
+```objectscript
+do ##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(transportMode), COUNT(latestCoordinate), COUNT(*) FROM SC_Data.SalesShipment").%Display()
+do ##class(%SQL.Statement).%ExecDirect(,"SELECT COUNT(transportMode), COUNT(latestCoordinate), COUNT(*) FROM SC_Data.SupplyShipment").%Display()
+```
+
+Result: `0 0 4204` and `0 0 1777`. Clean up with `halt` and `docker rm -f sco-bug`.
+
 ## BUG-1: `SalesOrderCube` marks orders shipped on the committed day as Late
+
+**Reported:** [intersystems-community/sco-bug-reports#56](https://github.com/intersystems-community/sco-bug-reports/issues/56)
 
 **Where:** `SC.Core.Analytics.Cube.SalesOrderCube`, dimension `latestShipVsCommitted`,
 `sourceExpression = ##class(SC.Core.Util.CubeUtil).getSOLateShipHours(%source.uid)`, `rangeExpression = (,8]:OnTime;(8,):Late;`.
@@ -25,6 +69,8 @@ loader. A shipment that leaves on that same day at 09:00 is 9 hours "late" and f
 shipped on the committed day are misclassified.
 
 ## BUG-2: `DataLoader` drops `TransportMode` and `LatestCoordinate` from shipment files
+
+**Reported:** [intersystems-community/sco-bug-reports#57](https://github.com/intersystems-community/sco-bug-reports/issues/57)
 
 **Where:** `SC.Core.Util.DataLoader.LoadSalesShipment` / `LoadSupplyShipment`.
 
