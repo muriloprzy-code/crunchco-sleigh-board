@@ -24,6 +24,10 @@ to choose a new password at the first login, see [First login](#first-login)):
 | Management Portal (`SC` namespace) | <http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC> |
 | Power BI report | [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop, see [Power BI report](#power-bi-report-business-intelligence) |
 
+**Online demo, no install:** <http://163.176.71.47:52774/csp/sleighboard/index.html>, user `demo`, password `demo`
+(API docs: <http://163.176.71.47:52774/crunchco/api/v1/docs>). It runs on a small ARM64 server with the contest
+dataset.
+
 Inside: a supplier on-time KPI (F1), a next-lot API (F2), humidity alerts raised as SCO issues (F3), the
 Sleigh Board page in a light or dark theme (F4), Sam's Monday decisions built on the basket recipes, demand plan and stock limits (F5),
 interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767), and a Power BI report on SQL views of the
@@ -46,7 +50,7 @@ same IRIS BI cubes.
 
 - Docker Desktop (Windows, macOS) or Docker Engine with Compose v2 (Linux).
 - Internet access during the image build only: the SCO image (`containers.intersystems.com`), `nginx:1.27-alpine`
-  for the weather stand-in (Docker Hub) and the pinned IPM release (GitHub). The running app needs no internet.
+  for the weather stand-in (Docker Hub), the pinned IPM release and the contest dataset (GitHub). The running app needs no internet.
 - Free ports 52773 (web) and 1972 (superserver), or other ports set with `SB_WEB_PORT` / `SB_SUPERSERVER_PORT`.
 
 **Platforms.** Built and tested on Windows 11 with Docker Desktop (x86-64; shell commands in Git Bash or PowerShell)
@@ -627,7 +631,7 @@ taken before coding. Main points so far:
 | Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
 | Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data, plus a `weather-mock` container that stands in for Open-Meteo as the external humidity source; `./scripts/test.sh` tests it | + |
 | IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
-| Online Demo |  |  |
+| Online Demo | <http://163.176.71.47:52774/csp/sleighboard/index.html>, user `demo`, password `demo` (see [TL;DR](#tldr)); API docs at <http://163.176.71.47:52774/crunchco/api/v1/docs> | + |
 | Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 and F5 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. It lets the warehouse team try the next-lot API that tells Sam which lot to pack, from a browser, with no extra tools. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
 | Find a Bug in Supply Chain Orchestrator | [docs/SCO_BUGS.md](docs/SCO_BUGS.md), with steps to reproduce on `supplychainorchestrator-community:2026.1-1.7.3`: **BUG-1** `SalesOrderCube` marks orders shipped on the committed day as Late (1,933 Late instead of 1,145 by day), reported as [sco-bug-reports#56](https://github.com/intersystems-community/sco-bug-reports/issues/56); **BUG-2** `DataLoader` drops `TransportMode` and `LatestCoordinate` from shipment files, reported as [sco-bug-reports#57](https://github.com/intersystems-community/sco-bug-reports/issues/57). Reconfirmed on a clean install on 2026-12-08. Also **BUG-3**: `LoadData` skips `BOM.csv`, and `LoadBOM` cannot read the contest file (file name case, header spaces, `NO`/`YES` booleans) yet returns OK with 0 rows | + |
 | Complete the Survey |  |  |

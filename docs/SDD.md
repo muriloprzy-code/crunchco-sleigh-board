@@ -639,7 +639,7 @@ Os bônus saíram em 04/12/2026: até 29 pontos em 12 categorias. Este spec mira
 | Python embarcado | 3 | Sim | Um ponto único e real em Embedded Python (ver abaixo) | Código, 20/12 |
 | Implementar uma Ideia da Comunidade | 4 | Sim: Automatically Expose Interactive API Documentation | Ideia marcada como Oportunidade da Comunidade no Portal de Ideias, com link no README e explicação de como ajuda Sam | Código, 20/12 |
 | Achar bug no SCO | até 3 | Oportunista | Bug reproduzível com passos (2 pontos pelo 1º, 1 pelo 2º), registrado em `docs/SCO_BUGS.md` durante a Fase 0 | 20/12 |
-| Demo online | 2 | Opcional | URL e credenciais de demonstração no README. Hospedagem no InterSystems Developer Cloud (20 créditos, pedido por e-mail a openexchange.team@intersystems.com com nome e link do app, usando o e-mail do Open Exchange) | 20/12, só com tempo sobrando |
+| Demo online | 2 | Sim (10/12/2026: servidor do autor, http://163.176.71.47:52774/csp/sleighboard/index.html, usuário e senha `demo`, no README) | URL e credenciais de demonstração no README. Hospedagem no InterSystems Developer Cloud (20 créditos, pedido por e-mail a openexchange.team@intersystems.com com nome e link do app, usando o e-mail do Open Exchange) | 20/12, só com tempo sobrando |
 | Vídeo (até 5 min) | 3 | Sim | Demo funcionando de "Sam na segunda-feira": a pergunta, o que ele vê no Sleigh Board, a decisão. Não vale vídeo promocional nem só slides | Até 27/12 |
 | 1º artigo na Comunidade | 2 | Sim | Artigo sobre o SCO (ex.: o KPI de fornecedor ou a escolha do próximo lote) | Até 27/12 |
 | 2º artigo | 1 | Sim | Tradução do 1º artigo para o português | Até 27/12 |
