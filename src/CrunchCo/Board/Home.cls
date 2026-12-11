@@ -673,22 +673,28 @@ XData Script [ MimeType = text/javascript ]
 	      done();
 	    }
 	  }
+	  // Answers that are not JSON. 503: IRIS has no free connection (the Community Edition allows 8 at once); the session
+	  // is still valid, so say so and let Sam try again. Any other: after 15 minutes without use the session ended and
+	  // IRIS answered its login page; reload, so IRIS shows the login and then this page again.
+	  function readJSON(r) {
+	    if (r.status === 503) throw new Error("IRIS is busy: the Community Edition serves only a few connections at once. Try again in a minute.");
+	    var type = r.headers.get("Content-Type") || "";
+	    if (type.indexOf("json") < 0) { location.reload(); throw new Error("Your session ended. Log in again."); }
+	    return r.json();
+	  }
+
 	  function pickLot(ev) {
 	    var out = document.getElementById("lot"), id = ev.target.value;
 	    if (!id) { out.innerHTML = ""; return; }
 	    out.innerHTML = '<p class="hint">Looking for the next lot…</p>';
 	    fetch(DATA + "?view=next&item=" + encodeURIComponent(id), { credentials: "same-origin" })
-	      .then(function (r) { return r.json(); })
+	      .then(function (r) { return readJSON(r); })
 	      .then(function (r) { out.innerHTML = lotResult(r); })
-	      .catch(function () { out.innerHTML = '<div class="result crit">The lot could not be read.</div>'; });
+	      .catch(function (err) { out.innerHTML = '<div class="result crit"><b>The lot could not be read.</b><p class="hint">' + esc(err.message) + "</p></div>"; });
 	  }
 	  function load() {
 	    fetch(DATA + "?view=board", { credentials: "same-origin" })
-	      .then(function (r) {
-	        var type = r.headers.get("Content-Type") || "";
-	        if (type.indexOf("json") < 0) { location.reload(); throw new Error("signed out"); }
-	        return r.json();
-	      })
+	      .then(function (r) { return readJSON(r); })
 	      .then(function (data) {
 	        if (data.error) throw new Error(data.error.message);
 	        board = data;

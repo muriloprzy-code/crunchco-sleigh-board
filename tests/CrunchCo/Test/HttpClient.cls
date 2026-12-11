@@ -46,7 +46,14 @@ Method Get(path As %String, authenticate As %Boolean = 1, Output sc As %Status, 
 	}
 	set sc = request.Get(path)
 	quit:$$$ISERR(sc) ""
-	quit request.HttpResponse
+	set response = request.HttpResponse
+	// A logged-in CSP page request opens a session that holds one of the Community Edition's 8 connections for
+	// 15 minutes. A second request with the same session cookie and IRISLogout=end closes it, so repeated test
+	// runs do not use up the connections.
+	if authenticate && ($extract(path, 1, 5) = "/csp/") {
+		do request.Get($piece(path, "?")_"?IRISLogout=end")
+	}
+	quit response
 }
 
 /// GET a path and parse the body as JSON. Returns "" if the body is not JSON.

@@ -105,6 +105,22 @@ Method TestPageAndDataNeedLogin()
 	do client.Close()
 }
 
+/// After 15 minutes without use the IRIS session ends, and the data URL answers the login page (HTML) instead of JSON.
+/// Every request of the page must notice it and go back to the login, not show "could not be read".
+Method TestSignedOutRequestsGoBackToLogin()
+{
+	set data = ##class(CrunchCo.Board.Home).#WEBAPP_"/CrunchCo.Board.Data.cls"
+	set anonymous = ##class(CrunchCo.Test.HttpClient).%New()
+	set response = anonymous.Get(data_"?view=next&item=PART014", 0)
+	do $$$AssertTrue($isobject(response) && (response.ContentType '[ "json"), "Without a session the next-lot data is not JSON")
+	set html = ##class(CrunchCo.Board.Home).Html()
+	set fetches = $length(html, "fetch(DATA") - 1
+	do $$$AssertTrue(fetches >= 2, "The page reads the board and the next lot")
+	do $$$AssertEquals($length(html, "return readJSON(r)") - 1, fetches, "Every request goes through readJSON, which sends a signed-out page back to the login")
+	do $$$AssertEquals($length(html, "r.json()") - 1, 1, "Only readJSON parses a response")
+	do $$$AssertTrue(html [ "r.status === 503", "A busy IRIS (no free connection, HTTP 503) is told apart from an ended session")
+}
+
 /// A KPI that does not exist or cannot be read gives no rows, so the page shows n/a, never a made-up zero.
 Method TestUnknownKPIHasNoRows()
 {
