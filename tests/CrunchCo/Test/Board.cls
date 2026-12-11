@@ -105,6 +105,16 @@ Method TestPageAndDataNeedLogin()
 	do client.Close()
 }
 
+/// The red number on the Today tab counts the urgent actions; clicking it opens Today and scrolls to them.
+Method TestUrgentCountLeadsToTheActions()
+{
+	set html = ##class(CrunchCo.Board.Home).Html()
+	do $$$AssertTrue(html [ "class=""count"" data-jump", "The urgent count is clickable")
+	do $$$AssertTrue(html [ "function showUrgent()", "A click scrolls to the urgent actions")
+	do $$$AssertTrue(html [ "'<li class=""action ' + t.cls + '"" id=""act-' + a.rank", "Each action has an anchor")
+	do $$$AssertTrue(html [ ".action.flash", "The urgent actions are highlighted after the jump")
+}
+
 /// After 15 minutes without use the IRIS session ends, and the data URL answers the login page (HTML) instead of JSON.
 /// Every request of the page must notice it and go back to the login, not show "could not be read".
 Method TestSignedOutRequestsGoBackToLogin()

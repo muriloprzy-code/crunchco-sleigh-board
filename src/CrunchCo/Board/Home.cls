@@ -165,7 +165,8 @@ XData Style [ MimeType = text/css ]
 	.tabs button{appearance:none;border:0;background:none;padding:12px 14px 11px;font:600 13.5px/1 inherit;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
 	.tabs button:hover{color:var(--ink)}
 	.tabs button[aria-selected=true]{color:var(--tab);border-bottom-color:var(--tab)}
-	.tabs .count{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--critbg);color:var(--critink);font-size:11px;text-align:center}
+	.tabs .count{display:inline-block;min-width:18px;margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--critbg);color:var(--critink);font-size:11px;text-align:center;cursor:pointer}
+	.tabs .count:hover{box-shadow:0 0 0 2px var(--crit)}
 	main{padding:20px 0 28px}
 	.grid{display:grid;gap:16px}
 	.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -205,6 +206,7 @@ XData Style [ MimeType = text/css ]
 	.action{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:14px;align-items:start;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--faint);border-radius:12px;background:var(--card)}
 	.action.crit{border-left-color:var(--crit)}.action.warn{border-left-color:var(--warn)}.action.ok{border-left-color:var(--ok)}
 	.action>div{min-width:0}
+	.action{transition:box-shadow .3s}.action:focus{outline:none}.action.flash{box-shadow:0 0 0 3px var(--crit)}
 	.action .rank{font-family:var(--mono);font-size:12px;color:var(--faint);padding-top:3px}
 	.action .title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-size:15px;font-weight:650}
 	.action p{margin:4px 0 0;color:var(--muted)}
@@ -417,7 +419,7 @@ XData Script [ MimeType = text/javascript ]
 	  function actionList() {
 	    return '<ol class="actions">' + board.monday.actions.map(function (a) {
 	      var t = TYPES[a.type] || { label: a.type, prio: "", cls: "none", tab: "today" };
-	      return '<li class="action ' + t.cls + '"><span class="rank">' + String(a.rank).padStart(2, "0") + '</span><div><p class="title">' +
+	      return '<li class="action ' + t.cls + '" id="act-' + a.rank + '" tabindex="-1"><span class="rank">' + String(a.rank).padStart(2, "0") + '</span><div><p class="title">' +
 	        '<span class="prio ' + t.cls + '">' + esc(t.prio) + "</span>" + esc(a.title) + '</p><p title="' + esc(a.detail) + '">' + esc(a.reason) +
 	        "</p>" + refs(a) + "</div>" + (t.tab !== "today" ? '<a class="btn go" href="#' + t.tab + '">' + esc(t.label) + " details</a>" : "") + "</li>";
 	    }).join("") + "</ol>";
@@ -613,11 +615,28 @@ XData Script [ MimeType = text/javascript ]
 	  function tabsBar() {
 	    var nav = document.querySelector(".tabs .wrap"), urgent = board.monday.actions.filter(function (a) { return (TYPES[a.type] || {}).cls === "crit"; }).length;
 	    nav.innerHTML = TABS.map(function (t) {
-	      return '<button type="button" role="tab" data-tab="' + t[0] + '">' + t[1] + (t[0] === "today" && urgent ? '<span class="count">' + urgent + "</span>" : "") + "</button>";
+	      var label = urgent + " urgent action" + (urgent === 1 ? "" : "s") + ": click to see " + (urgent === 1 ? "it" : "them");
+	      return '<button type="button" role="tab" data-tab="' + t[0] + '"' + (t[0] === "today" && urgent ? ' aria-label="Today, ' + label + '"' : "") + ">" + t[1] +
+	        (t[0] === "today" && urgent ? '<span class="count" data-jump title="' + label + '">' + urgent + "</span>" : "") + "</button>";
 	    }).join("");
 	    nav.querySelectorAll("button").forEach(function (b) {
-	      b.addEventListener("click", function () { location.hash = b.dataset.tab; });
+	      b.addEventListener("click", function (ev) {
+	        if (ev.target.closest("[data-jump]")) { showUrgent(); return; }
+	        location.hash = b.dataset.tab;
+	      });
 	    });
+	  }
+	  // The red count on Today: open Today (if needed), scroll to the first urgent action and highlight all of them.
+	  var jumpAfterRender = false;
+	  function showUrgent() {
+	    if (current() !== "today") { jumpAfterRender = true; location.hash = "today"; return; }
+	    var list = app.querySelectorAll(".action.crit");
+	    if (!list.length) return;
+	    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	    list[0].scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+	    list[0].focus({ preventScroll: true });
+	    list.forEach(function (el) { el.classList.add("flash"); });
+	    setTimeout(function () { list.forEach(function (el) { el.classList.remove("flash"); }); }, 2200);
 	  }
 	  function header() {
 	    var w = board.warehouse;
@@ -707,7 +726,11 @@ XData Script [ MimeType = text/javascript ]
 	        app.innerHTML = '<div class="wrap failed"><b>The Sleigh Board could not read its data.</b><p>' + esc(err.message) + "</p></div>";
 	      });
 	  }
-	  window.addEventListener("hashchange", function () { if (board) { render(); window.scrollTo(0, 0); } });
+	  window.addEventListener("hashchange", function () {
+	    if (!board) return;
+	    render();
+	    if (jumpAfterRender) { jumpAfterRender = false; showUrgent(); } else window.scrollTo(0, 0);
+	  });
 	  themeButton();
 	  load();
 	})();
