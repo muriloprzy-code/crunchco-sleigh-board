@@ -74,8 +74,9 @@ cd crunchco-sleigh-board
 docker compose up -d --build
 ```
 
-The build installs IPM, loads the module with IPM, loads the contest dataset and the own dataset into the `SC` namespace,
-builds the cubes and registers the SCO Business KPIs.
+The build installs IPM, loads the module with IPM, downloads the contest dataset from the official contest setup
+repository (pinned commit, each file checked against its SHA-256, so the build needs internet access to GitHub), loads it
+and the own dataset into the `SC` namespace, builds the cubes and registers the SCO Business KPIs.
 When it finishes, the Management Portal is at
 http://localhost:52773/csp/sys/%25CSP.Portal.Home.zen?$NAMESPACE=SC.
 Log in with the default credentials of the SCO Community Edition image.
@@ -102,9 +103,10 @@ or from a local copy of this repository:
 zpm "load /path/to/crunchco-sleigh-board"
 ```
 
-The package carries the classes, the datasets (`data/`) and Swagger UI (`web/`); IPM copies the files to
+The package carries the classes, the own dataset (`data/`) and Swagger UI (`web/`); IPM copies the files to
 `<install dir>/mgr/crunchco-sleigh-board/` before the installer runs. The installer keeps any configuration you
-changed, loads the bundled contest dataset only if the SCO tables are empty, loads the own dataset only once, builds
+changed, downloads the contest dataset (see [data/contest](data/contest/README.md)) and loads it only if the SCO
+tables are empty, loads the own dataset only once, builds
 the cubes, creates the web applications and the page role, and adds the humidity hosts to SCO's production.
 
 Check that it worked:
@@ -642,6 +644,7 @@ taken before coding. Main points so far:
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The contest dataset in `data/contest/` is MIT licensed by InterSystems Corporation.
+MIT, see [LICENSE](LICENSE). The contest dataset, downloaded into `data/contest/` at install, is MIT licensed by
+InterSystems Corporation.
 The own dataset in `data/own_dataset/` is part of this project. Swagger UI (`web/swagger-ui/`) is Apache-2.0,
 see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

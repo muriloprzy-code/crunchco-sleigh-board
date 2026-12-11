@@ -3,3 +3,6 @@
 .DS_Store
 .vscode/
 .idea/
+
+# Contest dataset: downloaded by the installer (CrunchCo.Installer.DownloadDataset), not kept in the repository
+data/contest/*.csv

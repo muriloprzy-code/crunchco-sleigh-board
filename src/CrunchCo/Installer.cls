@@ -27,6 +27,14 @@ Parameter OWNLOADERS = "LoadLocation,LoadSupplier,LoadProductInventory,LoadPurch
 /// Marker row of the own dataset.
 Parameter OWNMARKER = "LOC-TEST-001";
 
+/// The contest dataset is not kept in this repository: the installer downloads it from the official contest setup
+/// repository, pinned to one commit, and checks every file against its SHA-256 (the organization asked for this to
+/// keep the IPM package small).
+Parameter DATASETURL = "https://raw.githubusercontent.com/isc-chlangle/sc-developer-contest-setup/90f15b90705043aab2cd79092db925acc3604a62/dataset/";
+
+/// Contest files and their SHA-256, as served from DATASETURL.
+Parameter DATASETFILES = "BOM.csv:840d398e22e3787031881cc6ba788cf7108c64499f54f41ca6bff1e911a77c16,carriers.csv:d695064972435872dfd46cdd3e29888eba22b99d1dc3c247952b970f65859d34,customers.csv:b81852662e326fd924b3231fe566041f185a6e4264d051e755691530128526f3,demandPlan.csv:a2dba63922291d3984ebfdd737bc74f3830248ce4d3fb9bd367d3c8c4fcd95d3,inventoryThresholds.csv:43ce0abefbb8a17e045eb98ae79722fa1f2767dc8fde9300d0399d1c90497047,locations.csv:d11d1ab784af399a3680ebda2fd6a6583256a9888f6579a7f300c7bbad6e6b45,productInventory.csv:18791bc28acfb60d9817953a66834a31b1417be0d794702c0a09ca5274315104,products.csv:f94d761d56e7a3d0efee4edc5bdb36565413592c5e1f941d370077978b98de52,purchaseOrderLines.csv:7a3a2ff748127ff2f2e4744740a2c31e927806a5fd913aa55aa6a8753246de08,purchaseOrders.csv:86835e24850b17af4c3d89dbeb044234d479276cff82198ef716b465b89788a3,salesOrderLines.csv:3f3366b587f2eb19a53517fe208662f3e0b62023d812f618ec6ce438ece23496,salesOrders.csv:c69f348703a51cf5eddb7a8397734d513f77bf786a12e9806473c65badaad0f1,salesShipmentLines.csv:77244e2237fb9b971f25c6221fa4e8ae69796a2efd84e772ec76907fd8731c53,salesShipments.csv:36029ccddf1173d4a2b91f51c79fbbd0cdad23180e7912ed8c4f27e4f24dc705,suppliers.csv:dcda6dc4e0ec31760853ec4651e1a1b28d5cb7ed8fd6bd1bbfe87755a12d7db9,supplyShipmentLines.csv:74df38c647adc75e397775025e56079981e613de021ce441bb2d8fe25ae28967,supplyShipments.csv:e36b47be75ba9384c4f289753d9b31daa949ffcf823e5a4809be90283b7cdf88";
+
 /// Install entry point. dataDir is the folder holding the contest CSV files; ownDir the own dataset.
 ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {..DefaultOwnDataDir()}) As %Status
 {
@@ -40,6 +48,9 @@ ClassMethod Run(dataDir As %String = {..DefaultDataDir()}, ownDir As %String = {
 		do ##class(CrunchCo.Config).InitDefaults()
 		write !, "[CrunchCo] Configuration ready (reference date ", ##class(CrunchCo.Config).Get("ReferenceDate"), ")"
 		set loaded = 0
+		if '..IsDatasetLoaded() || '..IsBOMLoaded() {
+			$$$ThrowOnError(..DownloadDataset(dataDir))
+		}
 		if ..IsDatasetLoaded() {
 			write !, "[CrunchCo] Contest dataset already loaded, skipping"
 		} else {
@@ -357,7 +368,72 @@ ClassMethod CheckDir(dir As %String, marker As %String) As %Status [ Private ]
 	quit $$$OK
 }
 
-/// Folder of the bundled contest dataset, next to the installed module sources.
+/// Download the contest files missing from dir (or not matching their hash) from url, and check each one.
+/// A file is written only after its hash matched, so a failed download leaves nothing half written.
+ClassMethod DownloadDataset(dir As %String, url As %String = {..#DATASETURL}) As %Status
+{
+	set sc = $$$OK
+	try {
+		set dir = ##class(%File).NormalizeDirectory(dir)
+		do ##class(%File).CreateDirectoryChain(dir)
+		if '##class(%File).DirectoryExists(dir) {
+			$$$ThrowStatus($$$ERROR($$$GeneralError, "INSTALL_DATA_DIR_NOT_FOUND: Dataset folder '"_dir_"' cannot be created"))
+		}
+		do ##class(%Net.URLParser).Decompose(url, .parts)
+		set https = ($zconvert($get(parts("scheme")), "L") = "https")
+		if https { $$$ThrowOnError(##class(CrunchCo.Humidity.Production).SSL()) }
+		set fetched = 0
+		for i = 1:1:$length(..#DATASETFILES, ",") {
+			set name = $piece($piece(..#DATASETFILES, ",", i), ":"), sha = $piece($piece(..#DATASETFILES, ",", i), ":", 2)
+			continue:$$$ISOK(..VerifyFile(dir_name, sha))
+			set request = ##class(%Net.HttpRequest).%New()
+			set request.Server = $get(parts("host")), request.Timeout = 60
+			set:$get(parts("port"))'="" request.Port = parts("port")
+			set:https request.Https = 1, request.SSLConfiguration = ##class(CrunchCo.Humidity.Production).#SSLCONFIG
+			set rsc = request.Get($get(parts("path"))_name)
+			set status = $select($$$ISOK(rsc): request.HttpResponse.StatusCode, 1: "")
+			if status '= 200 {
+				set why = $select($$$ISERR(rsc): $system.Status.GetErrorText(rsc), 1: "HTTP "_status)
+				$$$ThrowStatus($$$ERROR($$$GeneralError, "INSTALL_DATA_DOWNLOAD_FAILED: "_url_name_" ("_why_"). The install needs internet access to GitHub."))
+			}
+			set data = request.HttpResponse.Data
+			set:'$isobject(data) text = data
+			if $isobject(data) { do data.Rewind() set text = data.Read(data.Size) }
+			if ..SHA256(text) '= sha {
+				$$$ThrowStatus($$$ERROR($$$GeneralError, "INSTALL_DATA_HASH_MISMATCH: "_url_name_" is not the official file"))
+			}
+			set out = ##class(%Stream.FileBinary).%New()
+			$$$ThrowOnError(out.LinkToFile(dir_name))
+			$$$ThrowOnError(out.Write(text))
+			$$$ThrowOnError(out.%Save())
+			set fetched = fetched + 1
+		}
+		write:fetched !, "[CrunchCo] Contest dataset: ", fetched, " file(s) downloaded from ", url
+	} catch ex {
+		set sc = ex.AsStatus()
+	}
+	quit sc
+}
+
+/// OK when file exists and its SHA-256 is sha (hex, lower case).
+ClassMethod VerifyFile(file As %String, sha As %String) As %Status
+{
+	quit:'##class(%File).Exists(file) $$$ERROR($$$GeneralError, "INSTALL_DATA_FILES_MISSING: '"_file_"' does not exist")
+	set in = ##class(%Stream.FileBinary).%New()
+	set sc = in.LinkToFile(file)
+	quit:$$$ISERR(sc) sc
+	quit:(..SHA256(in.Read(in.Size)) '= sha) $$$ERROR($$$GeneralError, "INSTALL_DATA_HASH_MISMATCH: '"_file_"' is not the official file")
+	quit $$$OK
+}
+
+ClassMethod SHA256(data As %String) As %String [ Private ]
+{
+	set hash = $system.Encryption.SHAHash(256, data), hex = ""
+	for i = 1:1:$length(hash) { set hex = hex_$zconvert($translate($justify($zhex($ascii(hash, i)), 2), " ", "0"), "L") }
+	quit hex
+}
+
+/// Folder of the contest dataset, downloaded by the installer next to the installed module sources.
 ClassMethod DefaultDataDir() As %String
 {
 	quit ..Root()_"data/contest/"

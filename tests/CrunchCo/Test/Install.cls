@@ -110,6 +110,47 @@ Method TestLoadedDatasetIsNotReloaded()
 	do ..AssertExpectedRows("after a run with a missing data directory")
 }
 
+/// The contest files are the official ones: each matches its SHA-256 from the pinned setup commit.
+Method TestContestFilesMatchOfficialHashes()
+{
+	set dir = ##class(CrunchCo.Installer).DefaultDataDir(), files = ##class(CrunchCo.Installer).#DATASETFILES
+	do $$$AssertEquals($length(files, ","), 17, "17 contest files are listed")
+	for i = 1:1:$length(files, ",") {
+		set name = $piece($piece(files, ",", i), ":"), sha = $piece($piece(files, ",", i), ":", 2)
+		do $$$AssertStatusOK(##class(CrunchCo.Installer).VerifyFile(dir_name, sha), name_" matches its official hash")
+	}
+	do $$$AssertTrue(##class(CrunchCo.Installer).#DATASETURL [ "/90f15b90705043aab2cd79092db925acc3604a62/", "Download pinned to one commit")
+}
+
+Method TestHashMismatchIsReported()
+{
+	set file = ##class(%File).TempFilename("csv")
+	set stream = ##class(%Stream.FileBinary).%New()
+	do stream.LinkToFile(file), stream.Write("not the contest data"), stream.%Save()
+	set sc = ##class(CrunchCo.Installer).VerifyFile(file, $translate($justify("", 64), " ", "0"))
+	do $$$AssertTrue($system.Status.GetErrorText(sc) [ "INSTALL_DATA_HASH_MISMATCH", "A changed file is reported")
+	do ##class(%File).Delete(file)
+	set sc = ##class(CrunchCo.Installer).VerifyFile(file, $translate($justify("", 64), " ", "0"))
+	do $$$AssertTrue($system.Status.GetErrorText(sc) [ "INSTALL_DATA_FILES_MISSING", "A missing file is reported")
+}
+
+/// Files that are already there and correct are not downloaded again (the URL below cannot answer).
+Method TestValidFilesAreNotDownloadedAgain()
+{
+	set sc = ##class(CrunchCo.Installer).DownloadDataset(##class(CrunchCo.Installer).DefaultDataDir(), "http://127.0.0.1:9/")
+	do $$$AssertStatusOK(sc, "Nothing to download")
+}
+
+Method TestDownloadFailureIsReported()
+{
+	set dir = ##class(%File).NormalizeDirectory(##class(%File).TempFilename("dir"))
+	set sc = ##class(CrunchCo.Installer).DownloadDataset(dir, "http://127.0.0.1:9/")
+	do $$$AssertTrue($system.Status.GetErrorText(sc) [ "INSTALL_DATA_DOWNLOAD_FAILED", "A download that fails is reported")
+	set first = $piece($piece(##class(CrunchCo.Installer).#DATASETFILES, ","), ":")
+	do $$$AssertNotTrue(##class(%File).Exists(dir_first), "No partial file is left")
+	do ##class(%File).RemoveDirectoryTree(dir)
+}
+
 Method TestMissingDataDirIsReported()
 {
 	set sc = ##class(CrunchCo.Installer).LoadDataset("/no/such/dir/")

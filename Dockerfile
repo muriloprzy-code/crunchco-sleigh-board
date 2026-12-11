@@ -1,5 +1,5 @@
 # Sleigh Board on InterSystems Supply Chain Orchestrator Community Edition.
-# The app and the contest dataset are installed at build time, so `docker compose up` needs no manual step.
+# The app is installed at build time, and the contest dataset downloaded and loaded, so `docker compose up` needs no manual step.
 ARG SCO_IMAGE=containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3
 FROM ${SCO_IMAGE}
 

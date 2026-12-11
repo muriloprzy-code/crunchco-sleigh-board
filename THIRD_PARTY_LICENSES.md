@@ -18,5 +18,6 @@ The files are unmodified. They are stored in the IRIS database by the installer 
 
 ## Contest dataset
 
-`data/contest/` is the InterSystems contest dataset, MIT licensed by InterSystems Corporation
+The InterSystems contest dataset, MIT licensed by InterSystems Corporation, is not part of this repository: the
+installer downloads it into `data/contest/` from the official contest setup repository
 (see [data/contest/README.md](data/contest/README.md)).
