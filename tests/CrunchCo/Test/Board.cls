@@ -105,6 +105,18 @@ Method TestPageAndDataNeedLogin()
 	do client.Close()
 }
 
+/// The logo (web/brand) is inside the page as a PNG, used in the header and as the tab icon.
+Method TestLogo()
+{
+	set html = ##class(CrunchCo.Board.Home).Html()
+	do $$$AssertTrue(html '[ "@@LOGO@@", "Logo put in place")
+	do $$$AssertTrue(html [ "<img class=""logo"" src=""data:image/png;base64,", "Logo in the header")
+	do $$$AssertTrue(html [ "<link rel=""icon"" type=""image/png"" href=""data:image/png;base64,", "Logo as the tab icon")
+	set png = $system.Encryption.Base64Decode($translate(##class(CrunchCo.Board.Home).XData("Logo"), $char(10)))
+	do $$$AssertEquals($extract(png, 1, 8), $char(137)_"PNG"_$char(13,10,26,10), "A PNG file")
+	do $$$AssertEquals($zhex($ascii(png, 17) * 16777216 + ($ascii(png, 18) * 65536) + ($ascii(png, 19) * 256) + $ascii(png, 20)), "60", "96 pixels wide")
+}
+
 /// The red number on the Today tab counts the urgent actions; clicking it opens Today and scrolls to them.
 Method TestUrgentCountLeadsToTheActions()
 {
