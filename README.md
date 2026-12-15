@@ -2,6 +2,19 @@
 
 *Holiday supply chain command center for InterSystems Supply Chain Orchestrator.*
 
+**[Online demo](http://163.176.71.47:52774/csp/sleighboard/index.html)** (user `demo`, password `demo`) ·
+[3-minute tour](#3-minute-tour) · [API docs](http://163.176.71.47:52774/crunchco/api/v1/docs) ·
+[Install](#installation) · [Power BI report](#power-bi-report-business-intelligence) · [Bonus table](#bonus-table)
+
+**Sam's Monday, in the contest data (frozen on Friday 11 December 2026):** 51 of the 181 gift-basket orders due by
+18 December wait for Candy Canes on late trucks, half the stock (61,189 of 122,783 units) expires within 21 days,
+5,091 units have already expired, and only 63.2% of the sales orders due so far shipped on time. Sleigh Board reads
+the SCO data and tells Sam what to do first: call Harvest Hollow Nut Co. and Cocoa Ridge Chocolatiers about their late
+trucks, use 2,774 Milk Chocolate Truffles before they are lost, and move the cookies away from the dock when damp
+air comes.
+
+![The Today tab of the Sleigh Board page: the Monday brief, five status tiles and the ranked actions](docs/screenshots/today.png)
+
 ## TL;DR
 
 Sleigh Board is an InterSystems IRIS app for Sam, the warehouse manager at CrunchCo Distribution.
@@ -32,6 +45,37 @@ Inside: a supplier on-time KPI (F1), a next-lot API (F2), humidity alerts raised
 Sleigh Board page in a light or dark theme (F4), Sam's Monday decisions built on the basket recipes, demand plan and stock limits (F5),
 interactive API docs for any `%CSP.REST` class (Community Idea DPI-I-767), and a Power BI report on SQL views of the
 same IRIS BI cubes.
+
+## 3-minute tour
+
+Open the [online demo](http://163.176.71.47:52774/csp/sleighboard/index.html) (user `demo`, password `demo`) or your
+own install at <http://localhost:52773/csp/sleighboard/index.html>. The numbers below come from the contest data at
+the reference date, so you should see the same ones.
+
+1. **Today** answers in one sentence, then ranks the work. The brief reads *"call 6 suppliers about late trucks;
+   130 of 181 basket orders due by 18 Dec are ready; 49.8% of the stock expires within 21 days"*. The first actions:
+   protect the cookies from humidity, call Harvest Hollow Nut Co. (13 trucks past their ETA; 61 baskets in 51 orders
+   wait for Candy Canes) and use 2,774 Milk Chocolate Truffles.
+2. **Suppliers** (task 1): 82.8% of 1,667 deliveries arrived by the promised date, against a 90% target. Prairie
+   Crunch Snacks (59.6%) and Golden Oven Bakery (63.7%) are CRITICAL. The call list says whom to chase first.
+3. **Stock** (task 2): in the lot picker, choose *Gingerbread Cookies (10 ct)*. Pack lot `d205327a`: it expires on
+   2027-01-01, exactly 21 days after the reference date, so it can still ship; lots with fewer days left are skipped.
+   The packing station gets the same lot (`batchId` `d205327a-…`, 70 on hand) from
+   `GET /crunchco/api/v1/items/PART004/next-batch` ([API docs](http://163.176.71.47:52774/crunchco/api/v1/docs)).
+4. **Humidity** (task 3): with the bundled weather feed (a stand-in for Open-Meteo), humidity is 74% now, the 48-hour
+   forecast peaks at 83% and the alert line is 70%. The alert has opened an SCO issue, shown on the tab with the
+   humidity-sensitive stock to move away from the dock.
+5. **Sales**: 274 baskets in 181 orders are due by Friday 18 December: 213 baskets can be built from stock, 61 wait
+   on trucks, none is at risk yet. Sales orders on time: 63.2%, against a 95% target.
+6. The **sun and moon button** in the header switches between the light and the dark theme.
+
+<p>
+<a href="docs/screenshots/suppliers.png"><img src="docs/screenshots/suppliers.png" width="32%" alt="Suppliers tab: on-time rate of each supplier against the 90% target, and the call list"></a>
+<a href="docs/screenshots/lot-picker.png"><img src="docs/screenshots/lot-picker.png" width="32%" alt="Stock tab: the lot picker names the lot of Gingerbread Cookies to pack next"></a>
+<a href="docs/screenshots/humidity-dark.png"><img src="docs/screenshots/humidity-dark.png" width="32%" alt="Humidity tab in the dark theme: the observed reading, the 48-hour forecast and the 70% alert line"></a>
+</p>
+
+[Demo: Sam's Monday morning](#demo-sams-monday-morning) walks through the same morning in more detail.
 
 ## Sam's problem and the solution
 
