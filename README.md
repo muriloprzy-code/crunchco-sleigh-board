@@ -3,7 +3,7 @@
 *Holiday supply chain command center for InterSystems Supply Chain Orchestrator.*
 
 **[Online demo](http://163.176.71.47:52774/csp/sleighboard/index.html)** (user `demo`, password `demo`) ·
-[3-minute tour](#3-minute-tour) · [API docs](http://163.176.71.47:52774/crunchco/api/v1/docs) ·
+[Video](https://youtu.be/boLTSM3s48E) · [Article](https://community.intersystems.com/post/sleigh-board-what-are-your-mondays-sam%E2%80%99s-are-about-get-better) · [3-minute tour](#3-minute-tour) · [API docs](http://163.176.71.47:52774/crunchco/api/v1/docs) ·
 [Install](#installation) · [Power BI report](#power-bi-report-business-intelligence) · [Bonus table](#bonus-table)
 
 **Sam's Monday, in the contest data (frozen on Friday 11 December 2026):** 51 of the 181 gift-basket orders due by
@@ -561,7 +561,7 @@ sentence, then the steps below.
    **Naughty or Nice** names the suppliers with the worst record: Prairie Crunch Snacks and Golden Oven Bakery.
 7. **Revenue by product** shows which gift baskets matter most this season.
 
-Video: *to be added*.
+Video: [Sleigh Board on YouTube](https://youtu.be/boLTSM3s48E).
 
 ## Own dataset
 
@@ -670,18 +670,18 @@ taken before coding. Main points so far:
 
 | Bonus Title | Proof | Added |
 | --- | --- | --- |
-| Build Your Own Dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
-| Business Intelligence Visualization | [Power BI report](#power-bi-report-business-intelligence): [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop over ODBC, on the SQL views `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)) of the IRIS BI cubes, with the Sleigh Board page's numbers; interactive page *Supplier follow-up*: pick a supplier, see what is at risk and its late deliveries, decide whom to call; numbers checked against the KPIs and F1 in `CrunchCo.Test.BI`; screenshots: [overview](bi/SleighBoard.png), [supplier follow-up](bi/SleighBoard-suppliers.png), [Power BI Desktop](bi/PowerBI-Desktop.png), [ODBC query](bi/PowerBI-ODBC-query.png) | + |
-| Embedded Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
-| Docker Container Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data, plus a `weather-mock` container that stands in for Open-Meteo as the external humidity source; `./scripts/test.sh` tests it | + |
-| IPM Package Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; `zpm "install crunchco-sleigh-board"` once published to the registry |  |
-| Online Demo | <http://163.176.71.47:52774/csp/sleighboard/index.html>, user `demo`, password `demo` (see [TL;DR](#tldr)); API docs at <http://163.176.71.47:52774/crunchco/api/v1/docs> | + |
-| Implement an InterSystems Community Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 and F5 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. It lets the warehouse team try the next-lot API that tells Sam which lot to pack, from a browser, with no extra tools. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
-| Find a Bug in Supply Chain Orchestrator | [docs/SCO_BUGS.md](docs/SCO_BUGS.md), with steps to reproduce on `supplychainorchestrator-community:2026.1-1.7.3`: **BUG-1** `SalesOrderCube` marks orders shipped on the committed day as Late (1,933 Late instead of 1,145 by day), reported as [sco-bug-reports#56](https://github.com/intersystems-community/sco-bug-reports/issues/56); **BUG-2** `DataLoader` drops `TransportMode` and `LatestCoordinate` from shipment files, reported as [sco-bug-reports#57](https://github.com/intersystems-community/sco-bug-reports/issues/57). Reconfirmed on a clean install on 2026-12-08. Also **BUG-3**: `LoadData` skips `BOM.csv`, and `LoadBOM` cannot read the contest file (file name case, header spaces, `NO`/`YES` booleans) yet returns OK with 0 rows | + |
-| Complete the Survey |  |  |
-| First Article on Developer Community |  |  |
-| Second Article on Developer Community |  |  |
-| Video |  |  |
+| Build&nbsp;Your&nbsp;Own&nbsp;Dataset | [data/own_dataset](data/own_dataset/README.md): test warehouse with supplier and lot edge cases, loaded by the installer with SCO's loaders, documented against the SCO data model; used by the F1 tests | + |
+| Business&nbsp;Intelligence&nbsp;Visualization | [Power BI report](#power-bi-report-business-intelligence): [`bi/SleighBoard.pbix`](bi/SleighBoard.pbix) in Power BI Desktop over ODBC, on the SQL views `CrunchCo_BI` ([`CrunchCo.BI`](src/CrunchCo/BI)) of the IRIS BI cubes, with the Sleigh Board page's numbers; interactive page *Supplier follow-up*: pick a supplier, see what is at risk and its late deliveries, decide whom to call; numbers checked against the KPIs and F1 in `CrunchCo.Test.BI`; screenshots: [overview](bi/SleighBoard.png), [supplier follow-up](bi/SleighBoard-suppliers.png), [Power BI Desktop](bi/PowerBI-Desktop.png), [ODBC query](bi/PowerBI-ODBC-query.png) | + |
+| Embedded&nbsp;Python | [`CrunchCo.Supplier.Metrics.DelayStats`](src/CrunchCo/Supplier/Metrics.cls) (`Language = python`): average, max and P90 delay per supplier, called by the F1 service and checked against reference SQL in `CrunchCo.Test.F1` | + |
+| Docker&nbsp;Container&nbsp;Usage | [docker-compose.yml](docker-compose.yml), [Dockerfile](Dockerfile): one `docker compose up -d --build` runs SCO with the app and the contest data, plus a `weather-mock` container that stands in for Open-Meteo as the external humidity source; `./scripts/test.sh` tests it | + |
+| IPM&nbsp;Package&nbsp;Deployment | [module.xml](module.xml): classes, datasets and Swagger UI in one package; installed with IPM in the Docker build and tested as a `.tgz` package in a clean SCO container; published to the [community registry](https://pm.community.intersystems.com/packages/crunchco-sleigh-board) (1.2.0): `zpm "install crunchco-sleigh-board"` | + |
+| Online&nbsp;Demo | <http://163.176.71.47:52774/csp/sleighboard/index.html>, user `demo`, password `demo` (see [TL;DR](#tldr)); API docs at <http://163.176.71.47:52774/crunchco/api/v1/docs> | + |
+| Implement&nbsp;an&nbsp;InterSystems&nbsp;Community&nbsp;Idea | [DPI-I-767](https://ideas.intersystems.com/ideas/DPI-I-767) (Community Opportunity): [`CrunchCo.REST.DocsBase`](src/CrunchCo/REST/DocsBase.cls) gives any hand-written `%CSP.REST` class `/openapi.json` and an offline Swagger UI at `/docs` by inheritance; used by the F2 and F5 API (`/crunchco/api/v1/docs`) and a minimal example; tested in `CrunchCo.Test.Docs`. It lets the warehouse team try the next-lot API that tells Sam which lot to pack, from a browser, with no extra tools. See [Interactive API docs](#interactive-api-docs-for-any-csprest-class-community-idea) | + |
+| Find&nbsp;a&nbsp;Bug&nbsp;in&nbsp;Supply&nbsp;Chain&nbsp;Orchestrator | [docs/SCO_BUGS.md](docs/SCO_BUGS.md), with steps to reproduce on `supplychainorchestrator-community:2026.1-1.7.3`: **BUG-1** `SalesOrderCube` marks orders shipped on the committed day as Late (1,933 Late instead of 1,145 by day), reported as [sco-bug-reports#56](https://github.com/intersystems-community/sco-bug-reports/issues/56); **BUG-2** `DataLoader` drops `TransportMode` and `LatestCoordinate` from shipment files, reported as [sco-bug-reports#57](https://github.com/intersystems-community/sco-bug-reports/issues/57). Reconfirmed on a clean install on 2026-12-08. Also **BUG-3**: `LoadData` skips `BOM.csv`, and `LoadBOM` cannot read the contest file (file name case, header spaces, `NO`/`YES` booleans) yet returns OK with 0 rows | + |
+| Complete&nbsp;the&nbsp;Survey |  |  |
+| First&nbsp;Article&nbsp;on&nbsp;Developer&nbsp;Community | [Sleigh Board: What are your Mondays like? Sam’s are about to get better!](https://community.intersystems.com/post/sleigh-board-what-are-your-mondays-sam%E2%80%99s-are-about-get-better) | + |
+| Second&nbsp;Article&nbsp;on&nbsp;Developer&nbsp;Community | [Sleigh Board: Como são as suas segundas-feiras? As do Sam estão prestes a ficar melhores!](https://pt.community.intersystems.com/post/sleigh-board-como-s%C3%A3o-suas-segundas-feiras-do-sam-est%C3%A3o-prestes-ficar-melhores) (Portuguese) | + |
+| Video | [Sleigh Board - InterSystems Programming Contest: Holiday Rush Supply Chain](https://youtu.be/boLTSM3s48E) on YouTube | + |
 
 ## Authors
 
